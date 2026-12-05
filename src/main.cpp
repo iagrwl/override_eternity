@@ -19,7 +19,7 @@ void initialize() {
     ui::setBootStatus("calibrating");
     chassis.calibrate();
     pros::delay(500);
-
+    
     // Start with the calibrated LemLib pose. The active autonomous routine sets
     // its field start pose afterward; MCL detects large pose resets and reseeds.
     mclLocalizer.initializeFromChassis();
@@ -30,6 +30,7 @@ void initialize() {
     right_dt.set_brake_mode_all(pros::motor_brake_mode_e::E_MOTOR_BRAKE_COAST);
 
     claw.set_brake_mode(pros::MotorBrake::hold); // keeps the claw shut when you let go
+    
     clawPivot.set_value(false);
 
     showPickOnController();
@@ -56,7 +57,8 @@ void competition_initialize() {
 
 void autonomous() {
     // ui::runSelectedAuton();
-    three_pin_F(true);
+    //three_pin_C(true);
+    simpleSkills();
 }
 
 void opcontrol() {

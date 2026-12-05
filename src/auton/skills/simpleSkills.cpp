@@ -2,11 +2,13 @@
 
 void simpleSkills() {
     // ---------------------------------------------------------------- setup
-    // robot starts facing east (90), so its right side faces the bottom wall
+    // robot starts facing east (90): its right side faces the bottom wall (y)
+    // and its back faces the left wall (x)
     toggleColor.set_led_pwm(90);
     toggleUntil("red");
-    chassis.setPose(-60.5, 0, 90);
+    chassis.setPose(-61.5, 0, 90);
     if (!resetPos("right")) return;
+    if (!resetPos("back")) printf("back sensor reset failed, keeping x = -61.5\n");
     chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
     liftPidOn = true;
     printf("starting pose: x = %.2f, y = %.2f, theta = %.2f\n",
@@ -16,8 +18,9 @@ void simpleSkills() {
     claw.move(-127);
     
     liftTarget = 10;
-    chassis.moveToPose(-48, -24, 180, 1500, {.lead = 0.4, .minSpeed = 60}, false);
-    chassis.turnToHeading(-180, 300, {}, false);
+    chassis.moveToPoint(-58,0,700);
+    chassis.moveToPose(-46, -24, 180, 1500, {.lead = 0.48, .minSpeed = 50}, false);
+    chassis.turnToHeading(-180, 600, {}, false);
 
     pros::delay(200);
     if (!resetPos("right")) return;
@@ -39,7 +42,7 @@ void simpleSkills() {
     // ---------------------------------------------------------------- pin 2 drop
     chassis.turnToHeading(240, 500, {.maxSpeed = 80}, false);
     chassis.turnToHeading(255,500);
-    chassis.moveToPoint(-48, -24, 1100, {.maxSpeed=60}, false);
+    chassis.moveToPoint(-48, -22, 1100, {.maxSpeed=60}, false);
     
     liftTarget = 0;
     pros::delay(450);

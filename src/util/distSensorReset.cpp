@@ -9,6 +9,7 @@ bool resetPos(const char* sensorName) {
     constexpr double mmPerIn = 25.4;
     constexpr double frontOffsetIn = 5.25;
     constexpr double sideOffsetIn = 5.5;
+    constexpr double backOffsetIn = 3.0;
     constexpr double pi = 3.14159265358979323846;
 
     pros::Distance* sensor = nullptr;
@@ -30,8 +31,12 @@ bool resetPos(const char* sensorName) {
         sensor = &rightDistance;
         sensorOffsetIn = sideOffsetIn;
         sensorAngleOffsetDeg = 90.0;
+    } else if (std::strcmp(sensorName, "back") == 0) {
+        sensor = &backDistance;
+        sensorOffsetIn = backOffsetIn;
+        sensorAngleOffsetDeg = 180.0;
     } else {
-        printf("resetPos: unknown sensor '%s'; use front, left, or right\n", sensorName);
+        printf("resetPos: unknown sensor '%s'; use front, back, left, or right\n", sensorName);
         return false;
     }
 
