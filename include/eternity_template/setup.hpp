@@ -3,6 +3,7 @@
 #include "api.h"
 #include "lemlib/api.hpp"
 #include "eternity_template/ui/ui.hpp"
+#include "eternity_template/util/curveChassis.hpp"
 
 // brain LOG page (console.printf / clear / focus)
 extern ui::Console console;
@@ -66,12 +67,13 @@ inline lemlib::ControllerSettings angular_controller(2.2,      // kP
 inline lemlib::ExpoDriveCurve throttle_curve(3, 0, 1.01);
 inline lemlib::ExpoDriveCurve steer_curve(3, 8, 1.002); // lower brings more linear - more sensitive, middle value higher mean more responsive near centre
 
-inline lemlib::Chassis chassis(drivetrain,
-                               lateral_controller,
-                               angular_controller,
-                               sensors,
-                               &throttle_curve,
-                               &steer_curve);
+// CurveChassis = lemlib::Chassis + moveToPoseCurve (see util/curveChassis.hpp)
+inline CurveChassis chassis(drivetrain,
+                            lateral_controller,
+                            angular_controller,
+                            sensors,
+                            &throttle_curve,
+                            &steer_curve);
 
 // PNEUMATICS //
 inline pros::adi::DigitalOut clawPivot('A');

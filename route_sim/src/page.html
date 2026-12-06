@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eternity Route Sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the V5 brain screen, scaled up. Black ground, hairlines, one sky highlight;
+   the field is the only saturated thing on the page. Single dark theme on purpose (it mirrors ui_config.hpp). */
+:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #0A0A0B;
+  --panel2: #141416;
+  --line: #1F1F23;
+  --line2: #2C2C32;
+  --text: #FAFAFA;
+  --soft: #A1A1AA;
+  --muted: #71717A;
+  --hi: #7DD3FC;
+  --turn: #C4B5FD;
+  --red: #F87171;
+  --blue: #60A5FA;
+  --skills: #FACC15;
+  --good: #4ADE80;
+  --warn: #FBBF24;
+  --bad: #F87171;
+  --display: "Montserrat", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 400 14px/1.5 var(--display); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--hi); outline-offset: 2px; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 0 20px 64px; }
+.cap { font: 600 10px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---- status bar (like the brain's) */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 14px 0 12px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font: 800 18px/1 var(--display); letter-spacing: .2em; }
+.brand span { font: 500 12px/1 var(--mono); color: var(--soft); }
+.bar h1 { margin: 0; font: 600 12px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.bar .sp { flex: 1; }
+.stamp { font: 400 11px/1.3 var(--mono); color: var(--muted); text-align: right; }
+.stamp b { color: var(--soft); font-weight: 500; }
+
+/* ---- route rail */
+.routes { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0; scrollbar-width: thin; }
+.route { flex: 0 0 auto; min-width: 148px; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px 10px; display: grid; gap: 5px; }
+.route:hover { border-color: var(--line2); }
+.route[aria-pressed="true"] { border-color: var(--text); background: var(--panel2); }
+.route .nm { font: 600 13px/1.2 var(--display); display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.route .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.route .meta { font: 400 11px/1.2 var(--mono); color: var(--soft); white-space: nowrap; }
+.route .live { font: 700 9px/1 var(--display); letter-spacing: .12em; color: #000; background: var(--hi); border-radius: 3px; padding: 3px 5px; }
+.route .bad { color: var(--bad); }
+
+/* ---- main stage */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 500px); gap: 18px; align-items: start; }
+@media (max-width: 1060px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+.fieldcol { min-width: 0; display: grid; gap: 10px; }
+.fieldbox { position: relative; width: 100%; max-width: min(100%, calc(100vh - 262px)); min-width: 280px; aspect-ratio: 1; margin: 0 auto; }
+@media (max-width: 1060px) { .fieldbox { max-width: 640px; } }
+#field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
+.cursor { position: absolute; left: 10px; top: 8px; font: 500 11px/1 var(--mono); color: var(--soft); background: rgba(0,0,0,.6); padding: 4px 6px; border-radius: 3px; pointer-events: none; }
+.banner { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: 86%; font: 500 12px/1.4 var(--display); background: rgba(20,20,22,.94); border: 1px solid var(--bad); color: var(--text); padding: 8px 12px; border-radius: 6px; }
+.banner[hidden] { display: none; }
+
+/* transport + timeline */
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.btn { background: var(--panel2); border: 1px solid var(--line2); border-radius: 5px; padding: 6px 11px; font: 600 11px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; }
+.btn:hover { border-color: var(--soft); }
+.btn.primary { background: var(--text); color: #000; border-color: var(--text); min-width: 76px; }
+.btn[aria-pressed="true"] { border-color: var(--hi); color: var(--hi); }
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 5px; overflow: hidden; }
+.seg button { background: transparent; border: 0; border-right: 1px solid var(--line2); padding: 6px 9px; font: 500 11px/1.2 var(--mono); color: var(--soft); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--panel2); color: var(--text); }
+.clock { font: 500 13px/1 var(--mono); font-variant-numeric: tabular-nums; margin-left: auto; white-space: nowrap; }
+.clock small { color: var(--muted); font-size: 11px; }
+.tl { position: relative; height: 46px; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; cursor: pointer; touch-action: none; overflow: hidden; }
+.tl .blk { position: absolute; top: 8px; height: 16px; border-radius: 2px; min-width: 2px; opacity: .85; }
+.tl .blk.move { background: var(--hi); }
+.tl .blk.turn { background: var(--turn); }
+.tl .blk.back { background: repeating-linear-gradient(135deg, var(--hi) 0 4px, #2b6f8f 4px 8px); }
+.tl .blk.tmo { box-shadow: inset -3px 0 0 var(--warn); }
+.tl .blk.cur { opacity: 1; outline: 1px solid var(--text); }
+.tl .ev { position: absolute; top: 28px; width: 2px; height: 10px; border-radius: 1px; }
+.tl .ev.reset { background: var(--good); }
+.tl .ev.place { background: var(--skills); height: 12px; width: 3px; }
+.tl .ev.pickup { background: var(--soft); }
+.tl .ev.drop, .tl .ev.resetfail { background: var(--bad); }
+.tl .limit { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--bad); }
+.tl .over { position: absolute; top: 0; bottom: 0; right: 0; background: rgba(248,113,113,.10); }
+.tl .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); pointer-events: none; }
+.tlkey { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 11px/1.3 var(--display); color: var(--soft); }
+.tlkey i { display: inline-block; width: 12px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+
+/* telemetry */
+.tele { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tele > div { background: var(--panel); padding: 9px 11px 10px; min-width: 0; }
+.tele .v { font: 500 17px/1.15 var(--mono); font-variant-numeric: tabular-nums; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tele .v small { font-size: 11px; color: var(--muted); }
+.tele .wide { grid-column: span 2; }
+.liftbar { height: 4px; background: var(--panel2); border-radius: 2px; margin-top: 7px; position: relative; }
+.liftbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--hi); border-radius: 2px; }
+.liftbar b { position: absolute; top: -3px; width: 2px; height: 10px; background: var(--text); }
+.now { font: 500 12px/1.45 var(--mono); color: var(--hi); height: 52px; overflow: hidden; overflow-wrap: anywhere; }
+.now span { color: var(--soft); }
+
+/* setup row */
+.setup { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.setup label { display: grid; gap: 5px; }
+.setup input[type=number] { width: 78px; background: var(--bg); border: 1px solid var(--line2); border-radius: 4px; padding: 5px 7px; font: 500 12px/1.2 var(--mono); }
+.setup .note { flex: 1 1 220px; font: 400 12px/1.45 var(--display); color: var(--soft); }
+.setup .note b { color: var(--warn); font-weight: 600; }
+
+/* ---- side panel */
+.sidecol { min-width: 0; display: grid; gap: 10px; position: sticky; top: 10px; }
+.side { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; height: calc(100vh - 318px); min-height: 400px; }
+@media (max-width: 1060px) { .sidecol { position: static; } .side { height: 600px; } }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 11px 6px 9px; font: 600 10px/1.2 var(--display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
+.tabs button .n { font-family: var(--mono); letter-spacing: 0; color: var(--soft); margin-left: 4px; }
+.pane { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+.pane[hidden] { display: none; }
+.filehead { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 12px; font: 500 11px/1.3 var(--mono); color: var(--soft); display: flex; gap: 10px; justify-content: space-between; }
+.code { font: 400 12px/1.6 var(--mono); padding: 6px 0 20px; min-width: max-content; }
+.ln { display: flex; padding-right: 14px; border-left: 2px solid transparent; }
+.ln .no { flex: none; width: 44px; text-align: right; padding-right: 12px; color: #4b4b55; user-select: none; }
+.ln .tx { white-space: pre; color: #d4d4d8; }
+.ln.dim .tx { color: #52525b; }
+.ln.has { cursor: pointer; }
+.ln.has .no { color: var(--soft); }
+.ln.has:hover { background: #111114; }
+.ln.run { background: rgba(125,211,252,.13); border-left-color: var(--hi); }
+.ln.run .no { color: var(--hi); }
+.ln.pc { box-shadow: inset 0 -1px 0 rgba(250,250,250,.35); }
+.ln.err { background: rgba(248,113,113,.16); border-left-color: var(--bad); }
+.c-com { color: #5b5b66; } .c-num { color: #fde68a; } .c-str { color: #86efac; } .c-fn { color: var(--hi); } .c-kw { color: #c4b5fd; }
+table { width: 100%; border-collapse: collapse; font: 400 12px/1.4 var(--mono); }
+th { position: sticky; top: 0; background: var(--panel); text-align: left; font: 600 10px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 9px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.r, th.r { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #111114; }
+tbody tr.cur { background: rgba(125,211,252,.12); }
+td .call { color: var(--text); overflow-wrap: anywhere; }
+.pill { display: inline-block; font: 600 9px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; padding: 3px 5px; border-radius: 3px; border: 1px solid var(--line2); color: var(--soft); white-space: nowrap; }
+.pill.timeout { color: var(--warn); border-color: rgba(251,191,36,.5); }
+.pill.settled { color: var(--good); border-color: rgba(74,222,128,.4); }
+.pill.chained { color: var(--hi); border-color: rgba(125,211,252,.4); }
+.pill.bad { color: var(--bad); border-color: rgba(248,113,113,.5); }
+.logline { display: flex; gap: 10px; padding: 3px 12px; font: 400 12px/1.5 var(--mono); }
+.logline .t { flex: none; width: 46px; text-align: right; color: var(--muted); }
+.logline.future { opacity: .32; }
+.logline.kind-place .m { color: var(--skills); } .logline.kind-reset .m { color: var(--good); } .logline.kind-drop .m, .logline.kind-resetfail .m { color: var(--bad); }
+.logline.kind-print .m { color: var(--text); } .logline .m { color: var(--soft); overflow-wrap: anywhere; }
+.empty { padding: 22px 14px; color: var(--soft); font-size: 13px; }
+
+/* ---- lower sections */
+section.block { margin-top: 44px; }
+section.block > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 16px; }
+section.block h2 { margin: 0; font: 700 15px/1.2 var(--display); letter-spacing: .16em; text-transform: uppercase; text-wrap: balance; }
+section.block header p { margin: 0; color: var(--soft); font-size: 13px; max-width: 70ch; }
+figure { margin: 0; }
+.mapwrap { overflow-x: auto; }
+#sysmap { display: block; width: 100%; min-width: 860px; height: auto; color: var(--text); }
+#sysmap text { font-family: var(--mono); font-size: 11px; fill: var(--soft); }
+#sysmap .t1 { font-family: var(--display); font-size: 12.5px; font-weight: 700; fill: var(--text); letter-spacing: .04em; }
+#sysmap .lbl { fill: var(--muted); font-size: 10px; }
+#sysmap .cnt { fill: var(--hi); font-size: 10.5px; }
+#sysmap rect.box { fill: var(--panel); stroke: var(--line2); stroke-width: 1; }
+#sysmap .wire { stroke: var(--line2); stroke-width: 1.2; fill: none; }
+#sysmap .node.on rect.box { stroke: var(--hi); fill: #0c1a22; }
+#sysmap .node.on .t1 { fill: var(--hi); }
+#sysmap .wire.on { stroke: var(--hi); }
+#sysmap .bg rect.box { fill: transparent; stroke-dasharray: 3 3; }
+figcaption { margin-top: 10px; color: var(--soft); font-size: 13px; max-width: 78ch; }
+
+.files { display: grid; grid-template-columns: minmax(300px, 460px) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .files { grid-template-columns: minmax(0, 1fr); } }
+.tree { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 0; }
+.tree .dir { padding: 9px 12px 4px; font: 600 11px/1.2 var(--mono); color: var(--muted); }
+.tree button.f { width: 100%; text-align: left; background: transparent; border: 0; border-left: 2px solid transparent; padding: 5px 12px 6px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+.tree button.f:disabled { cursor: default; }
+.tree button.f:not(:disabled):hover { background: #111114; }
+.tree button.f[aria-current="true"] { background: var(--panel2); border-left-color: var(--text); }
+.tree .fn { font: 500 12px/1.3 var(--mono); color: var(--text); overflow-wrap: anywhere; }
+.tree .used .fn { color: var(--hi); }
+.tree .ro { grid-column: 1 / -1; font: 400 11.5px/1.35 var(--display); color: var(--soft); }
+.tree .lc { font: 400 11px/1.3 var(--mono); color: var(--muted); white-space: nowrap; }
+.tree .tag { font: 700 9px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; color: #000; background: var(--hi); padding: 2px 4px; border-radius: 3px; margin-left: 6px; vertical-align: 1px; }
+.tree .tag.route { background: var(--skills); }
+.viewer { position: relative; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); max-height: 620px; overflow: auto; scrollbar-width: thin; }
+.assume { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+.assume div { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 12px 14px; }
+.assume h3 { margin: 0 0 6px; font: 700 11px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; }
+.assume p { margin: 0; color: var(--soft); font-size: 13px; }
+.assume code, header code, figcaption code, .note code { font: 500 12px var(--mono); color: var(--text); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="brand"><b>ETERNITY</b><span>42824A</span></div>
+    <h1>Override route simulator</h1>
+    <div class="sp"></div>
+    <div class="stamp" id="stamp"></div>
+  </div>
+
+  <nav class="routes" id="routes" aria-label="Routes from auton_list.cpp"></nav>
+
+  <div class="stage">
+    <div class="fieldcol">
+      <div class="transport">
+        <button class="btn primary" id="play" type="button">Play</button>
+        <button class="btn" id="prev" type="button" title="Previous motion (left arrow)">◀ Motion</button>
+        <button class="btn" id="next" type="button" title="Next motion (right arrow)">Motion ▶</button>
+        <div class="seg" id="speeds" role="group" aria-label="Playback speed"></div>
+        <button class="btn" id="tgl-targets" type="button" aria-pressed="true">Targets</button>
+        <button class="btn" id="tgl-sensors" type="button" aria-pressed="false">Sensors</button>
+        <div class="clock" id="clock"></div>
+      </div>
+      <div class="tl" id="tl" role="slider" aria-label="Route time" tabindex="0"></div>
+      <div class="tlkey">
+        <span><i style="background:var(--hi)"></i>drive</span>
+        <span><i style="background:repeating-linear-gradient(135deg,var(--hi) 0 4px,#2b6f8f 4px 8px)"></i>drive backwards</span>
+        <span><i style="background:var(--turn)"></i>turn / swing</span>
+        <span><i style="background:var(--warn);width:3px"></i>ended by timeout</span>
+        <span><i style="background:var(--good);width:3px"></i>sensor reset</span>
+        <span><i style="background:var(--skills);width:3px"></i>pin placed</span>
+        <span><i style="background:var(--bad);width:3px;border-left:0"></i>time limit / miss</span>
+      </div>
+      <div class="fieldbox">
+        <canvas id="field" aria-label="Top view of the Override field with the robot following the selected route"></canvas>
+        <div class="cursor" id="cursor">x —  y —</div>
+        <div class="banner" id="banner" hidden></div>
+      </div>
+      <div class="setup">
+        <label><span class="cap">Real start X</span><input type="number" id="s-x" step="0.5"></label>
+        <label><span class="cap">Real start Y</span><input type="number" id="s-y" step="0.5"></label>
+        <label><span class="cap">Real heading</span><input type="number" id="s-th" step="1"></label>
+        <label><span class="cap">Odom drift %</span><input type="number" id="s-drift" step="0.5" value="0"></label>
+        <label><span class="cap">IMU drift %</span><input type="number" id="s-imu" step="0.1" value="0"></label>
+        <button class="btn" id="s-reset" type="button">Reset</button>
+        <div class="note" id="s-note"></div>
+      </div>
+    </div>
+
+    <div class="sidecol">
+      <div class="now" id="now"></div>
+      <div class="tele">
+        <div><div class="cap">X (odom)</div><div class="v" id="t-x"></div></div>
+        <div><div class="cap">Y (odom)</div><div class="v" id="t-y"></div></div>
+        <div><div class="cap">Heading</div><div class="v" id="t-th"></div></div>
+        <div><div class="cap">Speed</div><div class="v" id="t-v"></div></div>
+        <div><div class="cap">Power L/R</div><div class="v" id="t-pw"></div></div>
+        <div><div class="cap">Lift</div><div class="v" id="t-lift"></div><div class="liftbar"><i id="liftfill"></i><b id="liftmark"></b></div></div>
+        <div><div class="cap">Claw</div><div class="v" id="t-claw"></div></div>
+        <div><div class="cap">Pins placed</div><div class="v" id="t-pins"></div></div>
+      </div>
+    <aside class="side">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-code" aria-selected="true" type="button">Code</button>
+        <button role="tab" id="tab-motions" aria-selected="false" type="button">Motions<span class="n" id="n-motions"></span></button>
+        <button role="tab" id="tab-resets" aria-selected="false" type="button">Resets<span class="n" id="n-resets"></span></button>
+        <button role="tab" id="tab-log" aria-selected="false" type="button">Log</button>
+      </div>
+      <div class="pane" id="pane-code"></div>
+      <div class="pane" id="pane-motions" hidden></div>
+      <div class="pane" id="pane-resets" hidden></div>
+      <div class="pane" id="pane-log" hidden></div>
+    </aside>
+    </div>
+  </div>
+
+  <section class="block" id="system">
+    <header>
+      <h2>How autonomous runs</h2>
+      <p>Boxes light up while that part of the robot is working during playback. Counts are for the selected route.</p>
+    </header>
+    <figure>
+      <div class="mapwrap" id="sysmap-holder"></div>
+      <figcaption id="sysmap-cap"></figcaption>
+    </figure>
+  </section>
+
+  <section class="block" id="files">
+    <header>
+      <h2>Files behind the route</h2>
+      <p>Blue names are the files the selected route depends on. Pick a file to read it here.</p>
+    </header>
+    <div class="files">
+      <div class="tree" id="tree"></div>
+      <div class="viewer" id="viewer"></div>
+    </div>
+  </section>
+
+  <section class="block" id="assumptions">
+    <header>
+      <h2>What the simulator assumes</h2>
+      <p>The motion code is real. The robot and field physics are a model, so treat times and stopping points as estimates.</p>
+    </header>
+    <div class="assume" id="assume"></div>
+  </section>
+</div>
+
+<script type="application/json" id="repo-data">/*__DATA__*/</script>
+<script>/*__ENGINE__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>

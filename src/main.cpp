@@ -58,7 +58,7 @@ void competition_initialize() {
 void autonomous() {
     // ui::runSelectedAuton();
     //three_pin_C(true);
-    simpleSkills();
+    advancedSkills();
 }
 
 void opcontrol() {

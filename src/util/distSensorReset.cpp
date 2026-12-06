@@ -4,14 +4,16 @@
 #include <cstring>
 #include <iomanip>
 
-bool resetPos(const char* sensorName) {
-    constexpr double fieldHalfSizeIn = 71.0;
-    constexpr double mmPerIn = 25.4;
-    constexpr double frontOffsetIn = 5.25;
-    constexpr double sideOffsetIn = 5.5;
-    constexpr double backOffsetIn = 3.0;
-    constexpr double pi = 3.14159265358979323846;
+namespace {
+constexpr double fieldHalfSizeIn = 71.0;
+constexpr double mmPerIn = 25.4;
+constexpr double frontOffsetIn = 5.25;
+constexpr double sideOffsetIn = 5.5;
+constexpr double backOffsetIn = 3.0;
+constexpr double pi = 3.14159265358979323846;
+} // namespace
 
+bool resetPos(const char* sensorName) {
     pros::Distance* sensor = nullptr;
     double sensorOffsetIn = 0.0;
     double sensorAngleOffsetDeg = 0.0;
@@ -115,6 +117,84 @@ bool resetPos(const char* sensorName) {
         return false;
     }
 
+    return true;
+}
+
+// median of the valid readings in a buffer, in inches. returns a negative number if there were none
+static double medianIn(int32_t* readings, int count) {
+    if (count == 0) return -1.0;
+    std::sort(readings, readings + count);
+    if (count % 2 == 1) return readings[count / 2] / mmPerIn;
+    return (readings[count / 2 - 1] + readings[count / 2]) / (2.0 * mmPerIn);
+}
+
+// resets the axis the robot is sideways to, using the left AND right sensors at the same time.
+//
+// one sensor gives   position = wall - distance, so any error in the reading or in the assumed
+// wall position goes straight into the pose. two opposite sensors give
+//     position = (distance to the negative wall - distance to the positive wall) / 2
+// where the wall position cancels out, and so does any error both sensors share (like both
+// reading a few percent long at range). it also checks itself: the two distances plus the robot
+// must add up to the field width. if they don't (something is in a beam, or a sensor is off)
+// nothing is changed and it returns false, so the caller keeps the pose it already had.
+bool resetPosBetweenSides(double spanToleranceIn) {
+    constexpr int samples = 10;
+    int32_t leftReadings[samples];
+    int32_t rightReadings[samples];
+    int leftCount = 0;
+    int rightCount = 0;
+    for (int i = 0; i < samples; i++) {
+        int32_t l = leftDistance.get();
+        int32_t r = rightDistance.get();
+        if (l > 0 && l < 9999) leftReadings[leftCount++] = l;
+        if (r > 0 && r < 9999) rightReadings[rightCount++] = r;
+        if (i < samples - 1) pros::delay(20);
+    }
+    double leftIn = medianIn(leftReadings, leftCount);
+    double rightIn = medianIn(rightReadings, rightCount);
+    if (leftIn < 0 || rightIn < 0) {
+        printf("resetPosBetweenSides: no valid reading (left %d/%d, right %d/%d samples)\n",
+               leftCount, samples, rightCount, samples);
+        return false;
+    }
+
+    // direction the right sensor points; the left sensor points the opposite way
+    lemlib::Pose pose = chassis.getPose();
+    double angleRad = (pose.theta + 90.0) * pi / 180.0;
+    double directionX = std::sin(angleRad);
+    double directionY = std::cos(angleRad);
+    bool isXAxis = std::abs(directionX) > std::abs(directionY);
+    double along = isXAxis ? directionX : directionY; // how much of the beam runs along that axis
+    if (std::abs(along) < 0.94) { // more than ~20 deg off square: too slanted to trust
+        printf("resetPosBetweenSides: heading %.1f is not square to the walls\n", pose.theta);
+        return false;
+    }
+
+    // distances from the robot centre to each wall, measured along the axis
+    double rightWallIn = (rightIn + sideOffsetIn) * std::abs(along);
+    double leftWallIn = (leftIn + sideOffsetIn) * std::abs(along);
+    double toNegativeWall = along < 0 ? rightWallIn : leftWallIn;
+    double toPositiveWall = along < 0 ? leftWallIn : rightWallIn;
+
+    double span = toNegativeWall + toPositiveWall;
+    double position = (toNegativeWall - toPositiveWall) / 2.0;
+    double fromNegativeOnly = -fieldHalfSizeIn + toNegativeWall;
+    double fromPositiveOnly = fieldHalfSizeIn - toPositiveWall;
+    const char* axis = isXAxis ? "x" : "y";
+
+    printf("resetPosBetweenSides: left %.2f in, right %.2f in, span %.2f in (expected %.1f)\n",
+           leftIn, rightIn, span, 2.0 * fieldHalfSizeIn);
+    printf("resetPosBetweenSides: %s = %.2f (one sensor alone would say %.2f or %.2f, pose had %.2f)\n",
+           axis, position, fromNegativeOnly, fromPositiveOnly, isXAxis ? pose.x : pose.y);
+
+    if (std::abs(span - 2.0 * fieldHalfSizeIn) > spanToleranceIn) {
+        printf("resetPosBetweenSides: span is off by %.2f in, rejecting and keeping %s = %.2f\n",
+               span - 2.0 * fieldHalfSizeIn, axis, isXAxis ? pose.x : pose.y);
+        return false;
+    }
+
+    if (isXAxis) chassis.setPose(position, pose.y, pose.theta);
+    else chassis.setPose(pose.x, position, pose.theta);
     return true;
 }
 

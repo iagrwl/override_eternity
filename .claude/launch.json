@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "route-sim",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["route_sim", "--no-open", "--port", "8765"],
+      "port": 8765
+    }
+  ]
+}
