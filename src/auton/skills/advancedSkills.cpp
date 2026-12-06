@@ -51,12 +51,12 @@ void advancedSkills() {
 
 
     // ================================================================ DRIVE TO THE LOADER
-    chassis.turnToHeading(215, 500);
-    chassis.moveToPoint(-58, -13, 1000, {.maxSpeed=70,.earlyExitRange = 4});
-    chassis.turnToHeading(180, 500, {.maxSpeed=70,.earlyExitRange = 4});
-    chassis.moveToPoint(-60, -36, 1000, {.maxSpeed=50,.earlyExitRange = 4});
-    chassis.turnToHeading(150, 500, {.maxSpeed=70,.earlyExitRange = 4});
-    chassis.moveToPoint(-48, -60, 1750, {.maxSpeed=70});
+    chassis.turnToHeading(205, 500);
+    chassis.moveToPoint(-56, -13, 1000, {.maxSpeed=70,.earlyExitRange = 4});
+    chassis.turnToHeading(183, 500, {.maxSpeed=70,.earlyExitRange = 2});
+    chassis.moveToPoint(-57, -36, 1000, {.maxSpeed=50,.earlyExitRange = 4});
+    if (!resetPos("right")) return;
+    chassis.moveToPoint(-56, -57, 1500, {.maxSpeed=70});
 
 
     //L1
@@ -67,155 +67,159 @@ void advancedSkills() {
     if (!resetPos("left")) return;
     if (!resetPos("front")) return;
     // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
+    chassis.moveToPoint(-60, -60, 1000, {}, false);
 
     // back out and line up below the goal
-    chassis.moveToPoint(-52, -60, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    chassis.moveToPoint(-52, -52, 800, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
-    liftTarget = 40;
+    liftTarget = 20;
     chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
-    chassis.turnToHeading(0, 200, {.maxSpeed = 80}, false);
+    chassis.turnToHeading(-5, 500, {.maxSpeed = 80}, false);
     
     if (!resetPos("left")) return; // fix x off the left wall
     
-    chassis.moveToPoint(-48, -24, 1500, {.maxSpeed = 45});
+    chassis.moveToPointCurve(-48, -24, 1400, {}, endCurve({{10, 30}, {5, 8}}));
     pros::delay(700);
-    dynamicRelease(0, 20);
+    dynamicRelease(5, 20);
     
-    pros::delay(200);
+    pros::delay(25);
     claw.move(127);
 
-    // L2
-    chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
+    
+    //L2
+    // face the loader
+    chassis.moveToPoint(-46, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
     liftTarget = 0;
     chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
     claw.move(-127);
     if (!resetPos("left")) return;
     if (!resetPos("front")) return;
     // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
+    chassis.moveToPoint(-60, -60, 1000, {}, false);
 
     // back out and line up below the goal
-    chassis.moveToPoint(-52, -60, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    chassis.moveToPoint(-52, -58, 800, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
+    liftTarget = 50;
+    chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
+    chassis.turnToHeading(-5, 500, {.maxSpeed = 80}, false);
+    
+    if (!resetPos("left")) return; // fix x off the left wall
+    
+    chassis.moveToPointCurve(-48, -24, 1400, {}, endCurve({{10, 30}, {5, 8}}));
+    pros::delay(700);
+    dynamicRelease(20, 20);
+    
+    pros::delay(25);
+    claw.move(127);
+
+
+    //L3
+    // face the loader
+    chassis.moveToPoint(-46, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
+    liftTarget = 0;
+    chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
+    claw.move(-127);
+    if (!resetPos("left")) return;
+    if (!resetPos("front")) return;
+    // grab the pin
+    chassis.moveToPoint(-60, -60, 1000, {}, false);
+
+    // back out and line up below the goal
+    chassis.moveToPoint(-52, -58, 800, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
     liftTarget = 60;
     chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
-    chassis.turnToHeading(0, 200, {.maxSpeed = 80}, false);
+    chassis.turnToHeading(-5, 500, {.maxSpeed = 80}, false);
     
     if (!resetPos("left")) return; // fix x off the left wall
     
-    chassis.moveToPoint(-48, -24, 1500, {.maxSpeed = 45});
+    chassis.moveToPointCurve(-48, -24, 1400, {}, endCurve({{10, 30}, {5, 8}}));
     pros::delay(700);
-    dynamicRelease(20, 20);
+    dynamicRelease(50, 20);
     
-    pros::delay(200);
+    pros::delay(25);
     claw.move(127);
 
-    // L3
-    chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
+    //L4
+    // face the loader
+    chassis.moveToPoint(-46, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
     liftTarget = 0;
     chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
     claw.move(-127);
     if (!resetPos("left")) return;
     if (!resetPos("front")) return;
     // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
+    chassis.moveToPoint(-60, -60, 1000, {}, false);
 
     // back out and line up below the goal
-    chassis.moveToPoint(-52, -60, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    chassis.moveToPoint(-52, -58, 800, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
-    liftTarget = 74;
+    liftTarget = 75;
     chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
-    chassis.turnToHeading(0, 200, {.maxSpeed = 80}, false);
+    chassis.turnToHeading(-5, 500, {.maxSpeed = 80}, false);
     
     if (!resetPos("left")) return; // fix x off the left wall
     
-    chassis.moveToPoint(-48, -24, 1500, {.maxSpeed = 45});
+    chassis.moveToPointCurve(-48, -24, 1400, {}, endCurve({{10, 30}, {5, 8}}));
     pros::delay(700);
-    dynamicRelease(20, 20);
+    dynamicRelease(60, 20);
     
-    pros::delay(200);
+    pros::delay(25);
     claw.move(127);
 
-    // L4
-    chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
+    //L5
+    // face the loader
+    chassis.moveToPoint(-46, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
     liftTarget = 0;
     chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
     claw.move(-127);
     if (!resetPos("left")) return;
     if (!resetPos("front")) return;
     // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
+    chassis.moveToPoint(-60, -60, 1000, {}, false);
 
     // back out and line up below the goal
-    chassis.moveToPoint(-52, -60, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
-    chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
-    liftTarget = 84;
+    chassis.moveToPoint(-52, -58, 800, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    chassis.turnToHeading(0, 500, {.maxSpeed = 80}, false);
+    liftTarget = 90;
     chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
-    chassis.turnToHeading(0, 200, {.maxSpeed = 80}, false);
+    chassis.turnToHeading(-5, 500, {.maxSpeed = 80}, false);
     
     if (!resetPos("left")) return; // fix x off the left wall
     
-    chassis.moveToPoint(-48, -24, 1500, {.maxSpeed = 45});
+    chassis.moveToPointCurve(-48, -24, 1400, {}, endCurve({{10, 30}, {5, 8}}));
     pros::delay(700);
-    dynamicRelease(30, 20);
+    dynamicRelease(80, 20);
     
-    pros::delay(200);
-    claw.move(127);
-
-    // L5
-    chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
-    liftTarget = 0;
-    chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
-    claw.move(-127);
-    if (!resetPos("left")) return;
-    if (!resetPos("front")) return;
-    // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
-  
-    // back out and line up below the goal
-    chassis.moveToPoint(-52, -60, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
-    chassis.turnToHeading(0, 750, {.maxSpeed = 80}, false);
-    liftTarget = 94;
-    chassis.moveToPoint(-48, -40, 1000, {.maxSpeed = 70}, false);
-    chassis.turnToHeading(0, 200, {.maxSpeed = 80}, false);
-    
-    if (!resetPos("left")) return; // fix x off the left wall
-    
-    chassis.moveToPoint(-48, -24, 1500, {.maxSpeed = 45});
-    pros::delay(700);
-    dynamicRelease(40, 20);
-    
-    pros::delay(200);
+    pros::delay(25);
     claw.move(127);
 
 
+    // //LOADER4
+    // chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
+    // liftTarget = 0;
+    // chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
+    // claw.move(-127);
+    // if (!resetPos("left")) return;
+    // if (!resetPos("front")) return;
+    // // grab the pin
+    // chassis.moveToPoint(-61, -60, 1000, {}, false);
+    // chassis.moveToPoint(-50,-60,750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
+    // liftTarget = 30;
+    // chassis.turnToHeading(10,1000);
+    // chassis.moveToPoint(-24,-7,1500,{.maxSpeed=80,.earlyExitRange=7});
+    // chassis.moveToPose(0,0,90,2500,{.lead=0.7,.maxSpeed=80},false);
+    // if (!resetPos("left")) return;
+    // liftTarget = 0;
+    // pros::delay(1300);
+    // claw.move(127);
+    // liftTarget = 30;
 
-
-    //LOADER4
-    chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
-    liftTarget = 0;
-    chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
-    claw.move(-127);
-    if (!resetPos("left")) return;
-    if (!resetPos("front")) return;
-    // grab the pin
-    chassis.moveToPoint(-61, -60, 1000, {}, false);
-    chassis.moveToPoint(-50,-60,750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
-    liftTarget = 30;
-    chassis.turnToHeading(10,1000);
-    chassis.moveToPoint(-24,-7,1500,{.maxSpeed=80,.earlyExitRange=7});
-    chassis.moveToPose(0,0,90,2500,{.lead=0.7,.maxSpeed=80},false);
-    if (!resetPos("left")) return;
-    liftTarget = 0;
-    pros::delay(1300);
-    claw.move(127);
-    liftTarget = 30;
-
-    chassis.moveToPoint(-20, 0 ,1000, {.forwards = false}, false);
-    chassis.turnToPoint(0,24,600);
-    claw.move(-127);
-    liftTarget = 0;
+    // chassis.moveToPoint(-20, 0 ,1000, {.forwards = false}, false);
+    // chassis.turnToPoint(0,24,600);
+    // claw.move(-127);
+    // liftTarget = 0;
 
     //EXPERIMENTAL
 

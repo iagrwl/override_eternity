@@ -4,7 +4,7 @@
 constexpr int liftSpeed = 127;    // power for manual control with R1/R2 (0-127)
 
 void initLift() {
-    lift.set_brake_mode_all(pros::MotorBrake::coast);
+    lift.set_brake_mode_all(pros::MotorBrake::hold);
 
     // COMMENTED BECAUSE LIFT IS SKIPPING RIGHT NOW
     lift.move(-100); 
