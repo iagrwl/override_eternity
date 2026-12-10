@@ -1,8 +1,6 @@
 #include "main.h"
 
-// advanced skills route
-// claw.move(-127) = intake, claw.move(127) = let go
-// a move ending in "false" finishes before the next line runs
+
 
 // lift angles for each loader trip: Height = carry height, Drop = how low the release goes
 static double stack1Height = 25, stack1Drop = 10;
@@ -15,7 +13,7 @@ static double stack5Height = 94, stack5Drop = 75;
 static bool haveRef = false;
 static double refJump = 0;
 
-static void resetAtLoader() {
+static void safeFrontReset() {
     lemlib::Pose before = chassis.getPose();
     bool ok = resetPos("front");
     double jump = chassis.getPose().x - before.x;
@@ -23,7 +21,7 @@ static void resetAtLoader() {
         haveRef = ok;
         refJump = jump;
     } else if (!ok || jump < refJump - 3) {
-        printf("resetAtLoader: bad reading (%.2f, trip 1 was %.2f), using trip 1's\n", jump, refJump);
+        printf("safeFrontReset: bad reading (%.2f, trip 1 was %.2f), using trip 1's\n", jump, refJump);
         chassis.setPose(before.x + refJump, before.y, before.theta);
     }
 }
@@ -63,8 +61,7 @@ void advancedSkills() {
     claw.move(-127);
     liftTarget = 10;
     chassis.moveToPoint(-58, 0, 700);
-    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 20},
-                            speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
+    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 20}, speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
     chassis.turnToHeading(-180, 300, {}, false);
     pros::delay(200);
     resetPos("right");
@@ -89,23 +86,22 @@ void advancedSkills() {
     chassis.turnToHeading(270, 750, {.maxSpeed = 70}, false);
     claw.move(-127);
     resetPos("left");
-    resetAtLoader();
+    safeFrontReset();
     // grab the pin
     chassis.moveToPoint(-60.5, -60, 1000, {}, false);
-    // back out
+    // back out knock motion
     chassis.moveToPoint(-57, -60, 400, {.forwards = false}, false);
     chassis.moveToPoint(-52, -53, 800, {.forwards = false, .maxSpeed = 90, .minSpeed = 40}, false);
-    // face the goal and drive under it
     chassis.turnToHeading(0, 750, {.direction = lemlib::AngularDirection::CW_CLOCKWISE, .maxSpeed = 80}, false);
+
     liftTarget = stack1Height;
     chassis.moveToPoint(-49, -40, 1000, {.maxSpeed = 70}, false);
     chassis.turnToHeading(-3, 300, {.maxSpeed = 80}, false);
     resetPos("left");
+    
     // stack it
     approachGoal();
     dynamicRelease(stack1Drop, 30);
-    pros::delay(25);
-    claw.move(127);
 
     // loader trip 2
     // back to the loader
@@ -114,7 +110,7 @@ void advancedSkills() {
     chassis.turnToHeading(270, 750, {.maxSpeed = 70}, false);
     claw.move(-127);
     resetPos("left");
-    resetAtLoader();
+    safeFrontReset();
     // grab the pin
     chassis.moveToPoint(-60, -60, 1000, {}, false);
     // back out
@@ -128,8 +124,6 @@ void advancedSkills() {
     // stack it
     approachGoal();
     dynamicRelease(stack2Drop, 30);
-    pros::delay(25);
-    claw.move(127);
 
     // loader trip 3
     // back to the loader
@@ -138,7 +132,7 @@ void advancedSkills() {
     chassis.turnToHeading(270, 750, {.maxSpeed = 70}, false);
     claw.move(-127);
     resetPos("left");
-    resetAtLoader();
+    safeFrontReset();
     // grab the pin
     chassis.moveToPoint(-60, -60, 1000, {}, false);
     // back out
@@ -152,8 +146,6 @@ void advancedSkills() {
     // stack it
     approachGoal();
     dynamicRelease(stack3Drop, 30);
-    pros::delay(25);
-    claw.move(127);
 
     // loader trip 4
     // back to the loader
@@ -162,7 +154,7 @@ void advancedSkills() {
     chassis.turnToHeading(270, 750, {.maxSpeed = 70}, false);
     claw.move(-127);
     resetPos("left");
-    resetAtLoader();
+    safeFrontReset();
     // grab the pin
     chassis.moveToPoint(-60, -60, 1000, {}, false);
     // back out
@@ -176,8 +168,6 @@ void advancedSkills() {
     // stack it
     approachGoal();
     dynamicRelease(stack4Drop, 30);
-    pros::delay(25);
-    claw.move(127);
 
     // loader trip 5
     // back to the loader
@@ -186,7 +176,7 @@ void advancedSkills() {
     chassis.turnToHeading(270, 750, {.maxSpeed = 70}, false);
     claw.move(-127);
     resetPos("left");
-    resetAtLoader();
+    safeFrontReset();
     // grab the pin
     chassis.moveToPoint(-60, -60, 1000, {}, false);
     // back out
@@ -198,41 +188,6 @@ void advancedSkills() {
     liftTarget = 0;
     pros::delay(750);
     claw.move(127);
-
-    // old code, not run
-    // chassis.moveToPoint(-48, -60, 1200, {.forwards = false, .maxSpeed = 70, .earlyExitRange = 2});
-    // liftTarget = 0;
-    // chassis.turnToHeading(270, 750, {.maxSpeed=50}, false);
-    // claw.move(-127);
-    // if (!resetPos("left")) return;
-    // if (!resetPos("front")) return;
-    // chassis.moveToPoint(-61, -60, 1000, {}, false);
-    // chassis.moveToPoint(-50,-60,750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
-    // liftTarget = 30;
-    // chassis.turnToHeading(10,1000);
-    // chassis.moveToPoint(-24,-7,1500,{.maxSpeed=80,.earlyExitRange=7});
-    // chassis.moveToPose(0,0,90,2500,{.lead=0.7,.maxSpeed=80},false);
-    // if (!resetPos("left")) return;
-    // liftTarget = 0;
-    // pros::delay(1300);
-    // claw.move(127);
-    // liftTarget = 30;
-
-    // chassis.moveToPoint(-20, 0 ,1000, {.forwards = false}, false);
-    // chassis.turnToPoint(0,24,600);
-    // claw.move(-127);
-    // liftTarget = 0;
-
-    // chassis.moveToPose(23,23,70,3000,{.lead=0.6});
-    // pros::delay(500);
-    // chassis.turnToPoint(0,0,750);
-    // chassis.moveToPoint(12,12,1200);
-    // liftTarget = 50;
-    // chassis.moveToPoint(0,0,1000,{.maxSpeed=60});
-    // liftTarget=0;
-    // claw.move(127);
-
-    // chassis.moveToPoint(-10,0,1000,{.forwards=false,.maxSpeed=80},false);
-    // claw.move(-127);
-    // chassis.moveToPoint(24,24,1300,{.maxSpeed=80},false);
+    pros::delay(350);
+    chassis.moveToPoint(-48,-48,750,{.forwards=false,.maxSpeed=70});
 }
