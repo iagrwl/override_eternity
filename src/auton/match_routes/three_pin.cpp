@@ -5,63 +5,56 @@ static const float LEFT_SENSOR_OFFSET = 5.5;
 static const float RIGHT_SENSOR_OFFSET = 5.5;
 
 void three_pin_C(bool isRed) {
-// robot starts facing east (90), so its right side faces the bottom wall
-    float centerToWall = rightDistance.get() / 25.4 + RIGHT_SENSOR_OFFSET;
-    float startY = -71 + centerToWall;
-    chassis.setPose(-60.5, startY, 90);
 
     toggleColor.set_led_pwm(90);
     toggleUntil(isRed ? "red" : "blue");
 
-    printf("right dist: %d mm (%.2f in)\n", (int)rightDistance.get(), rightDistance.get() / 25.4);
-    printf("starting pose: x = %.2f, y = %.2f, theta = %.2f\n", chassis.getPose().x, chassis.getPose().y, chassis.getPose().theta);
+    chassis.setPose(-61.5, 0, 90);
+    if (!resetPosBetweenSides()) printf("two-sided y reset rejected, keeping y = 0\n");
+    if (!resetPos("back")) printf("back sensor reset failed, keeping x = -61.5\n");
     chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
-    liftPidOn = true; // lift already homed in initialize(); PID task drives it to liftTarget
-    
+    liftPidOn = true;
+    printf("starting pose: x = %.2f, y = %.2f, theta = %.2f\n",
+           chassis.getPose().x, chassis.getPose().y, chassis.getPose().theta);
+
+    // pin 1: drive to the goal and drop
     claw.move(-127);
-    // chassis.moveToPoint(-60,startY,300);
-    // chassis.turnToPoint(-46,-9.5, 750);
-    liftTarget = 12;
-    // chassis.moveToPoint(-46,-9.5, 1000);
-    // chassis.turnToHeading(180,400,{},false);
-
-    chassis.moveToPose(-48, -22, 180, 1500, {.lead = 0.4, .minSpeed = 60}, false);
+    liftTarget = 10;
+    chassis.moveToPoint(-58, 0, 700);
+    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 20},
+                            speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
     chassis.turnToHeading(-180, 300, {}, false);
-
     pros::delay(200);
-    float xFromWall = -71 + (rightDistance.get() / 25.4 + RIGHT_SENSOR_OFFSET);
-    printf("wall reset: right dist %d mm -> x = %.2f (odom had %.2f)\n", (int)rightDistance.get(), xFromWall, chassis.getPose().x);
-    chassis.setPose(xFromWall, chassis.getPose().y, chassis.getPose().theta);
-
-    // chassis.moveToPose(-47, -19.5, 180, 900, {.lead=0.3, .maxSpeed=50}, false);
+    resetPos("right");
     liftTarget = 0;
-    pros::delay(600);
+    pros::delay(800);
     claw.move(127);
     printf("right dist: %d mm (%.2f in)\n", (int)rightDistance.get(), rightDistance.get() / 25.4);
-    
     pros::delay(500);
+    chassis.moveToPoint(-48, -4, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     
-    chassis.moveToPoint(-46,-8, 750,{.forwards=false,.maxSpeed=80,.minSpeed=40},false);
     // pickup
     chassis.turnToPoint(-26,-19.5,500,{.maxSpeed=80},false);
     claw.move(-127);
-    chassis.moveToPoint(-26,-19.5,1600,{.maxSpeed=60}, false);
+    chassis.moveToPoint(-26,-19.5,1600,{.maxSpeed=50}, false);
 
     liftTarget = 20;
     // pros::delay(400);
     chassis.turnToHeading(265,750,{.maxSpeed=80},false);
     //drop off
-    chassis.moveToPoint(-43,-22,1100,{},false);
+    chassis.moveToPoint(-43,-22,1100,{.maxSpeed = 70},false);
     
     double wallDistLeft = leftDistance.get_distance() / 25.4; 
-    double wallDistFront = frontDistance.get_distance() / 24.4;
+    double wallDistFront = frontDistance.get_distance() / 25.4;
 
     double heading = chassis.getPose(true).theta;
     double theta = fabs(3 * M_PI / 2.0 - heading);
     double offsetY = 4.6 * sin(heading) + 2 * cos(heading); // 4.6 is left-right distance from center, 2.0 is front back distance from center
-    double offsetX = 3 * sin(heading) + 4.25 * cos(heading);
+    double offsetX = 4 * sin(heading) + 4.25 * cos(heading);
 
-    chassis.setPose(-71 + wallDistFront * cos(theta) - offsetX, -71 + wallDistLeft * cos(theta) - offsetY, chassis.getPose().theta);
+    chassis.setPose(wallDistFront > 20 && wallDistFront < 36 ? -71 + wallDistFront * cos(theta) - offsetX : chassis.getPose().x, 
+                    wallDistLeft > 40 && wallDistLeft < 65 ? -71 + wallDistLeft * cos(theta) - offsetY : chassis.getPose().y, 
+                    chassis.getPose().theta);
 
     std::cout << "heading: " << chassis.getPose().theta << " newY: " << chassis.getPose().y 
     << " theta: " << theta << 
@@ -69,7 +62,7 @@ void three_pin_C(bool isRed) {
 
     std::cout << "heading: " << chassis.getPose().theta << " newX: " << chassis.getPose().x 
     << " theta: " << theta << 
-    " offsetX: " << offsetX << " walldist: " << wallDistFront -71 << std::endl;
+    " offsetX: " << offsetX << " walldist: " << wallDistFront << std::endl;
 
     liftTarget = 0;
     // chassis.moveToPoint()
@@ -79,7 +72,7 @@ void three_pin_C(bool isRed) {
     chassis.moveToPoint(-24,-22,1000,{.forwards=false}, false);
     claw.move(-127);
     chassis.turnToHeading(220,500);
-    chassis.moveToPose(-50,-51,220,3000,{.lead = 0.4, .maxSpeed = 50, .minSpeed = 20},false);
+    chassis.moveToPose(-51,-51,220,3000,{.lead = 0.4, .maxSpeed = 50, .minSpeed = 20},false);
     
     std::cout << "x: " << chassis.getPose().x
               << " y: " << chassis.getPose().y

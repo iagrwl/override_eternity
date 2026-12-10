@@ -43,25 +43,25 @@ inline lemlib::OdomSensors sensors(&verticalTrackingWheel,   // v1
                                    &imu);
 
 // lateral pid
-inline lemlib::ControllerSettings lateral_controller(8,    // kP
-                                                     0.3,  // kI
-                                                     36,   // kD
-                                                     2,    // anti windup
-                                                     0.4,  // small error range, in
+inline lemlib::ControllerSettings lateral_controller(20,    // kP
+                                                     0.25,  // kI
+                                                     110,   // kD
+                                                     1,    // anti windup
+                                                     0.1,  // small error range, in
                                                      100,  // small error timeout, ms
-                                                     1,    // large error range, in
+                                                     0.5,    // large error range, in
                                                      300,  // large error timeout, ms
-                                                     5);   // max acceleration (slew)
+                                                     0);   // max acceleration (slew)
 
 // angular pid
-inline lemlib::ControllerSettings angular_controller(2.2,      // kP
-                                                     0.15,  // kI
-                                                     12,    // kD
-                                                     5,      // anti windup
-                                                     1,      // small error range, deg
+inline lemlib::ControllerSettings angular_controller(3.25,      // kP
+                                                     0,  // kI
+                                                     20,    // kD
+                                                     0,      // anti windup
+                                                     0.5,      // small error range, deg
                                                      100,    // small error timeout, ms
-                                                     3,      // large error range, deg
-                                                     500,    // large error timeout, ms
+                                                     2,      // large error range, deg
+                                                     250,    // large error timeout, ms
                                                      0);     // max acceleration (slew)
 // drive curves: https://www.vexforum.com/t/expo-drive-lemlibs-implementation
 inline lemlib::ExpoDriveCurve throttle_curve(3, 0, 1.01);
