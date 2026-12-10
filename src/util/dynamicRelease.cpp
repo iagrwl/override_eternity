@@ -1,66 +1,55 @@
 #include "main.h"
 
 // tune these on the robot
-static const uint32_t sampleMs             = 50;
-static const double   stallDeltaDeg        = 0.5;   // lift must move less than this per sample to count as stalled
-static const double   stallErrorDeg        = 10.0;  // target must be this far below the lift before a stall counts
-                                                    // (kG feedforward cancels the first ~5 deg of error, so the
-                                                    //  PID is not really pushing down until the error is bigger)
-static const uint32_t lowerTimeoutSlackMs  = 1000;  // extra time allowed on top of how long the ramp should take
-static const uint32_t clawOpenMs           = 300;   // time for the claw to open before the lift drops away
-static const double   liftHomeToleranceDeg = 3.0;
-static const uint32_t liftHomeTimeoutMs    = 1500;
+static const uint32_t sampleMs      = 50;
+static const double   stallDeltaDeg = 0.5;   // lift moving less than this per sample = not moving
+static const double   stallErrorDeg = 15.0;  // target this far below the lift = the PID is pushing down
+static const uint32_t slackMs       = 500;   // lowering time allowed on top of the ramp when no timeout is given
+static const uint32_t clawOpenMs    = 300;   // time for the claw to open before the lift drops away
+static const double   homeTolDeg    = 3.0;
+static const uint32_t homeTimeoutMs = 400;   // longest wait for the lift to reach targetHeight after letting go
 
-// Blocking. Ramps the lift PID target down toward targetHeight (lift degrees,
-// same units as liftTarget) at speed (degrees per second) until the lift stops
-// following it (pin is resting on the goal) or it gets there, opens the claw,
-// then sends the lift the rest of the way to targetHeight under PID and returns
-// once it arrives. The lift PID task does all the driving.
-//   dynamicRelease(0, 40);  // lower to 0 at 40 deg/sec
-void dynamicRelease(double targetHeight, double speed) {
-    if (speed <= 0) speed = 1; // a zero/negative speed would never lower
-    const double stepDeg = speed * sampleMs / 1000.0;
+// Blocking. Lowers the lift toward targetHeight (lift degrees, same units as liftTarget) at
+// speed (degrees per second) until the pin is resting on the goal, opens the claw, then sends
+// the lift on to targetHeight.
+// timeoutMs is the longest the lowering may take before it lets go anyway (0 = ramp time + slack).
+//   dynamicRelease(0, 40);       // lower to 0 at 40 deg/sec
+//   dynamicRelease(0, 40, 800);  // same, but let go after 800 ms at the latest
+void dynamicRelease(double targetHeight, double speed, int timeoutMs) {
+    if (speed <= 0) speed = 1;
 
-    // 1. start the PID from where the lift is now and walk the target down
+    // 1. walk the lift target down until the pin is resting on the goal
     double target = liftAngle();
-    liftTarget = target;
+    double lastAngle = target;
     liftPidOn = true;
+    uint32_t lowerMs = (uint32_t)(std::max(0.0, target - targetHeight) / speed * 1000.0) + slackMs;
+    if (timeoutMs > 0) lowerMs = timeoutMs;
 
-    // long enough to finish the ramp at this speed, plus some slack
-    const double travelDeg = std::max(0.0, target - targetHeight);
-    const uint32_t lowerTimeoutMs = (uint32_t)(travelDeg / speed * 1000.0) + lowerTimeoutSlackMs;
-
-    double lastAngle = liftAngle();
-    bool stalled = false;
+    int still = 0; // samples in a row with the lift not moving
     uint32_t start = pros::millis();
-    while (pros::millis() - start < lowerTimeoutMs) {
-        target = std::max(targetHeight, target - stepDeg);
+    while (pros::millis() - start < lowerMs) {
+        target = std::max(targetHeight, target - speed * sampleMs / 1000.0);
         liftTarget = target;
         pros::delay(sampleMs);
 
         double angle = liftAngle();
-        bool pidPushing = (angle - target) > stallErrorDeg;
-        if (pidPushing && std::abs(angle - lastAngle) < stallDeltaDeg) {
-            stalled = true;
-            break;
-        }
-        if (angle <= targetHeight + liftHomeToleranceDeg) break; // reached targetHeight without meeting anything
+        still = std::abs(angle - lastAngle) < stallDeltaDeg ? still + 1 : 0;
         lastAngle = angle;
-    }
 
-    // stop pushing into the goal: hold right where it stalled
-    liftTarget = liftAngle();
-    printf("dynamicRelease: %s after %lu ms at lift %.1f deg (target was %.1f)\n",
-           stalled ? "stalled" : "no stall", (unsigned long)(pros::millis() - start), liftAngle(), target);
+        if (angle <= targetHeight + homeTolDeg) break;            // got there with nothing in the way
+        if (still >= 1 && angle - target > stallErrorDeg) break;  // pushing down and not moving
+        if (still >= 3 && target <= targetHeight) break;          // ramp finished and not moving
+    }
+    liftTarget = liftAngle(); // stop pushing into the goal
+    printf("dynamicRelease: lowered for %lu ms, lift at %.1f deg\n",
+           (unsigned long)(pros::millis() - start), liftAngle());
 
     // 2. let go of the pin
     claw.move(127);
     pros::delay(clawOpenMs);
 
-    // 3. send the lift the rest of the way to targetHeight and wait for it
+    // 3. send the lift the rest of the way and give it a moment to get there
     liftTarget = targetHeight;
     start = pros::millis();
-    while (liftAngle() > targetHeight + liftHomeToleranceDeg && pros::millis() - start < liftHomeTimeoutMs) {
-        pros::delay(10);
-    }
+    while (liftAngle() > targetHeight + homeTolDeg && pros::millis() - start < homeTimeoutMs) pros::delay(10);
 }
