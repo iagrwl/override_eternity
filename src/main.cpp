@@ -56,9 +56,9 @@ void competition_initialize() {
 }
 
 void autonomous() {
-    // ui::runSelectedAuton();
-    three_pin_C(true);
-    // advancedSkills();
+    //ui::runSelectedAuton();
+    //three_pin_C(true);
+    advancedSkills();
     // angularSweepTest();
 }
 

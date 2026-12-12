@@ -1,7 +1,7 @@
 {
   "py/object": "pros.conductor.project.Project",
   "py/state": {
-    "project_name": "ayletsgo",
+    "project_name": "brojswork",
     "target": "v5",
     "templates": {
       "LemLib": {
@@ -340,9 +340,9 @@
       }
     },
     "upload_options": {
-      "description": "iloveeternity",
-      "icon": "power",
-      "slot": 1
+      "description": "iloveeternity2",
+      "icon": "planet",
+      "slot": 2
     },
     "use_early_access": false
   }

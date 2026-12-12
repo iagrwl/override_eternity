@@ -21,28 +21,32 @@ void three_pin_C(bool isRed) {
     claw.move(-127);
     liftTarget = 10;
     chassis.moveToPoint(-58, 0, 700);
-    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 20},
+    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 50},
                             speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
-    chassis.turnToHeading(-180, 300, {}, false);
-    pros::delay(200);
+    // chassis.turnToHeading(-180, 300, {}, false);
+    pros::delay(100);
     resetPos("right");
     liftTarget = 0;
-    pros::delay(800);
+    pros::delay(400);
     claw.move(127);
     printf("right dist: %d mm (%.2f in)\n", (int)rightDistance.get(), rightDistance.get() / 25.4);
     pros::delay(500);
     chassis.moveToPoint(-48, -4, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     
     // pickup
-    chassis.turnToPoint(-26,-19.5,500,{.maxSpeed=80},false);
+    chassis.turnToPoint(-26,-22,500,{.maxSpeed=80},false);
     claw.move(-127);
-    chassis.moveToPoint(-26,-19.5,1600,{.maxSpeed=50}, false);
+    chassis.moveToPoint(-26,-22,1600,{.maxSpeed=50}, false);
+    std::cout << "x: " << chassis.getPose().x
+              << " y: " << chassis.getPose().y
+              << " theta: " << chassis.getPose().theta
+              << std::endl;
 
     liftTarget = 20;
     // pros::delay(400);
     chassis.turnToHeading(265,750,{.maxSpeed=80},false);
     //drop off
-    chassis.moveToPoint(-43,-22,1100,{.maxSpeed = 70},false);
+    chassis.moveToPoint(-43,-24,1100,{.maxSpeed = 70},false);
     
     double wallDistLeft = leftDistance.get_distance() / 25.4; 
     double wallDistFront = frontDistance.get_distance() / 25.4;
@@ -52,7 +56,7 @@ void three_pin_C(bool isRed) {
     double offsetY = 4.6 * sin(heading) + 2 * cos(heading); // 4.6 is left-right distance from center, 2.0 is front back distance from center
     double offsetX = 4 * sin(heading) + 4.25 * cos(heading);
 
-    chassis.setPose(wallDistFront > 20 && wallDistFront < 36 ? -71 + wallDistFront * cos(theta) - offsetX : chassis.getPose().x, 
+    chassis.setPose(wallDistFront > 20 && wallDistFront < 36 && heading <= 3 * M_PI / 2.0 ? -71 + wallDistFront * cos(theta) - offsetX : chassis.getPose().x, 
                     wallDistLeft > 40 && wallDistLeft < 65 ? -71 + wallDistLeft * cos(theta) - offsetY : chassis.getPose().y, 
                     chassis.getPose().theta);
 
@@ -72,7 +76,7 @@ void three_pin_C(bool isRed) {
     chassis.moveToPoint(-24,-22,1000,{.forwards=false}, false);
     claw.move(-127);
     chassis.turnToHeading(220,500);
-    chassis.moveToPose(-51,-51,220,3000,{.lead = 0.4, .maxSpeed = 50, .minSpeed = 20},false);
+    chassis.moveToPose(-51,-51,220,3000,{.lead = 0.4, .maxSpeed = 40, .minSpeed = 20},false);
     
     std::cout << "x: " << chassis.getPose().x
               << " y: " << chassis.getPose().y
@@ -81,14 +85,15 @@ void three_pin_C(bool isRed) {
     
     liftTarget = 40;
 
-    chassis.turnToPoint(-46,-24,800,{.maxSpeed=80},false);
-    chassis.moveToPoint(-46,-24,1200,{.maxSpeed = 60},false);
+    chassis.turnToPoint(-48,-24,800,{.maxSpeed=80},false);
+    chassis.moveToPoint(-48,-24,1200,{.maxSpeed = 60},false);
     liftTarget = 20;
-    pros::delay(500);
+    pros::delay(400);
     claw.move(127);
-    chassis.moveToPoint(-46,-50,1200,{.forwards=false, .minSpeed = 40, .earlyExitRange = 5});
-    liftTarget = 0;
-    chassis.turnToHeading(270,750);
+    // pros::delay(100);
+    // chassis.moveToPoint(-46,-50,1200,{.forwards=false, .minSpeed = 40, .earlyExitRange = 5});
+    // liftTarget = 0;
+    // chassis.turnToHeading(270,750);
 }
 
 void three_pin_F(bool isRed) {

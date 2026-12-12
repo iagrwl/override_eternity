@@ -9,7 +9,7 @@ constexpr double fieldHalfSizeIn = 71.0;
 constexpr double mmPerIn = 25.4;
 constexpr double frontOffsetIn = 5.25;
 constexpr double sideOffsetIn = 5.5;
-constexpr double backOffsetIn = 3.0;
+constexpr double backOffsetIn = 5.0;
 constexpr double pi = 3.14159265358979323846;
 } // namespace
 
