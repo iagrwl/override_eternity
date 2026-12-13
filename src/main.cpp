@@ -19,7 +19,7 @@ void initialize() {
     ui::setBootStatus("calibrating");
     chassis.calibrate();
     pros::delay(500);
-    
+    toggleColor.set_led_pwm(90);
     // Start with the calibrated LemLib pose. The active autonomous routine sets
     // its field start pose afterward; MCL detects large pose resets and reseeds.
     mclLocalizer.initializeFromChassis();
