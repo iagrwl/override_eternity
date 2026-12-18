@@ -8,8 +8,8 @@
 
 extern const std::vector<ui::Auton> autonList;
 const std::vector<ui::Auton> autonList = {
-    {"five pin", "ishy", ui::Alliance::Blue, five_pin, true, 0, -64, 180},
-    {"dummy route", "6in forward route", ui::Alliance::Any, dummy, true, 0, 0, 0},
+    // {"five pin", "ishy", ui::Alliance::Blue, five_pin, true, 0, -64, 180},
+    // {"dummy route", "6in forward route", ui::Alliance::Any, dummy, true, 0, 0, 0},
     {"simple skilly", "simple skill route", ui::Alliance::Skills, simpleSkills},
     {"advanced skilly", "advanced skill route", ui::Alliance::Skills, advancedSkills},
     {"three pin C - Blue", "close side; sort blue", ui::Alliance::Blue, [] { three_pin_C(false); }},

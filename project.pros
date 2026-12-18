@@ -1,7 +1,7 @@
 {
   "py/object": "pros.conductor.project.Project",
   "py/state": {
-    "project_name": "ayletsgo",
+    "project_name": "COMP",
     "target": "v5",
     "templates": {
       "LemLib": {
@@ -340,8 +340,8 @@
       }
     },
     "upload_options": {
-      "description": "iloveeternity",
-      "icon": "power",
+      "description": "iloveeternity2",
+      "icon": "ufo",
       "slot": 1
     },
     "use_early_access": false

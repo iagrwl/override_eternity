@@ -24,7 +24,7 @@ static bool isValidColor(const char* color) {
          std::strcmp(color, "blue") == 0);
 }
 
-static bool detectsColor(const char* color) {
+bool toggleSeesColor(const char* color) {
     return hueMatches(color, toggleColor.get_hue()) &&
         toggleColor.get_proximity() > 100;
 }
@@ -40,7 +40,7 @@ void toggleUntil(const char* color, uint32_t timeoutMs) {
     while (true) {
         toggleMotor.move(-70);
         uint32_t start = pros::millis();
-        while (pros::millis() - start < timeoutMs && !detectsColor(color)) {
+        while (pros::millis() - start < timeoutMs && !toggleSeesColor(color)) {
             pros::delay(10);
         }
 
@@ -48,7 +48,7 @@ void toggleUntil(const char* color, uint32_t timeoutMs) {
         toggleMotor.brake();
         pros::delay(20);
 
-        if (detectsColor(color)) return;
+        if (toggleSeesColor(color)) return;
     }
 }
 
@@ -66,7 +66,7 @@ void testingConsistency() {
         toggleMotor.set_brake_mode(pros::MotorBrake::hold);
         toggleMotor.move(-70);
         while (pros::millis() - start < sampleTimeoutMs) {
-            if (detectsColor(color)) {
+            if (toggleSeesColor(color)) {
                 hit = true;
                 break;
             }
