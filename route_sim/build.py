@@ -32,7 +32,7 @@ COLLAPSE = ("firmware/", "include/pros/", "include/liblvgl/", "include/lemlib/",
 SKIP_NAMES = (".DS_Store",)
 # folders whose saves trigger a rebuild in live mode
 WATCH_DIRS = ("src", "include/eternity_template", "route_sim/src")
-PAGE_PARTS = ("page.html", "engine.js", "app.js")
+PAGE_PARTS = ("page.html", "engine.js", "replay.js", "app.js")
 
 
 def git(*args):
@@ -78,7 +78,8 @@ def collect():
     for prefix, count in sorted(collapsed.items()):
         tree.append({"path": prefix, "count": count, "folder": True})
 
-    dirty = [l for l in git("status", "--porcelain").splitlines() if "route_sim/" not in l]
+    dirty = [l for l in git("status", "--porcelain").splitlines()
+             if "route_sim/" not in l and "D" not in l[:2]]
     return {
         "generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "commit": git("rev-parse", "--short", "HEAD"),
@@ -100,7 +101,8 @@ def blob_of(data):
 
 def render(data):
     page = read_part("page.html")
-    for marker, value in (("/*__ENGINE__*/", read_part("engine.js")), ("/*__APP__*/", read_part("app.js")), ("/*__DATA__*/", blob_of(data))):
+    for marker, value in (("/*__ENGINE__*/", read_part("engine.js")), ("/*__REPLAY__*/", read_part("replay.js")),
+                          ("/*__APP__*/", read_part("app.js")), ("/*__DATA__*/", blob_of(data))):
         if marker not in page:
             raise SystemExit("page.html is missing the marker " + marker)
         page = page.replace(marker, value.replace("</script", "<\\/script") if marker != "/*__DATA__*/" else value)

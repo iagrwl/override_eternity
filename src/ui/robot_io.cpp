@@ -165,10 +165,12 @@ void runAsync(void (*fn)(), const char* name) {
     pros::Task(
         [fn, name] {
             uint32_t t0 = pros::millis();
+            routeLog::start();
             fn();
             chassis.waitUntilDone(); // let the routine's last (async) move finish before driver control returns
             left_dt.move(0);
             right_dt.move(0);
+            routeLog::finish();
             ui::log("%s: %s (%.1fs)", s_abort ? "ABORTED" : "DONE", name, (pros::millis() - t0) / 1000.0);
             s_running = false;
         },
@@ -179,6 +181,7 @@ bool routineRunning() { return s_running; }
 
 void abortRoutine() {
     if (!s_running || s_abort.exchange(true)) return;
+    routeLog::finish();
     // keep cancelling every motion the routine starts until it runs out of steps
     pros::Task([] {
         while (s_running) {

@@ -8,7 +8,7 @@ const Engine = (() => {
 
 // ------------------------------------------------------------------ field (inches, +x right, +y far side)
 const FIELD = {
-  wall: 71, // inside wall face the robot code assumes (distSensorReset.cpp, mcl_config.hpp)
+  wall: 71, // inside wall face the robot code assumes (distSensorReset.cpp)
   goals: [
     {id: 'gC', x: 0, y: 0, type: 'center', pre: 1},
     {id: 'gR1', x: -48, y: -24, type: 'red', pre: 0},
@@ -408,7 +408,9 @@ function parseAutonList(src) {
 function parseAutonomousCall(mainSrc) {
   if (!mainSrc) return null;
   const clean = stripComments(mainSrc);
-  const m = /void\s+autonomous\s*\(\s*\)\s*\{([\s\S]*?)\n\}/.exec(clean);
+  // Skip the tuner's empty callback and the competition recorder hooks.
+  const m = /void\s+autonomous\s*\(\s*\)\s*\{([^}]*)\}/.exec(
+    clean.replace(/void\s+autonomous\s*\(\s*\)\s*\{\s*\}/g, '').replace(/routeLog::\w+\(\);/g, ''));
   if (!m) return null;
   const c = /([\w:]+)\s*\(([^;]*)\)\s*;/.exec(m[1]);
   return c ? {fn: c[1], args: c[2].trim(), text: c[0].replace(/;$/, '')} : null;
@@ -919,7 +921,7 @@ function simulate(project, entry, opts = {}) {
     toggleMotor: lenient({}), toggleColor: lenient({}), controller: lenient({}), console: lenient({}),
     imu: lenient({is_calibrating: () => false, get_heading: () => sanitize(S.th * r2d, false), get_rotation: () => S.th * r2d}),
     leftDistance: mkSensor('left'), rightDistance: mkSensor('right'), frontDistance: mkSensor('front'), backDistance: mkSensor('back'),
-    left_dt: lenient({}), right_dt: lenient({}), mclLocalizer: lenient({}),
+    left_dt: lenient({}), right_dt: lenient({}),
     M_PI: Math.PI, M_PI_2: Math.PI / 2,
   };
   for (const f of ['sin', 'cos', 'tan', 'atan2', 'sqrt', 'hypot', 'floor', 'ceil', 'round', 'pow', 'atan', 'asin', 'acos']) { builtins[f] = Math[f]; builtins['std::' + f] = Math[f]; builtins[f + 'f'] = Math[f]; }
@@ -1115,6 +1117,8 @@ function simulate(project, entry, opts = {}) {
   const MAX_T = (opts.maxSeconds || 120) * 1000;
   let progDone = !prog, endAt = null;
   const rec = () => {
+    // The fixture generator logs estimated pose and wall ranges from simulated truth.
+    if (opts.onSample) opts.onSample(S.t, S.ox, S.oy, S.oth, name => sensorMm(name).mm);
     R.t.push(S.t); R.x.push(S.x); R.y.push(S.y); R.th.push(S.th);
     R.ox.push(S.ox); R.oy.push(S.oy); R.oth.push(S.oth);
     R.lift.push(S.lift); R.liftT.push(S.liftTarget); R.claw.push(S.claw); R.held.push(S.held ? 1 : 0);

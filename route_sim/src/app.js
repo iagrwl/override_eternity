@@ -180,12 +180,13 @@ function drawPin(p, x, y, scale) {
   ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
 }
 
-function sensorRay(name, x, y, th) {
+function sensorRay(name, x, y, th, measuredMm) {
   const m = Engine.SENSOR_MOUNT[name], a = th + m.ang * D2R, dx = Math.sin(a), dy = Math.cos(a);
   const sx = x + m.off * dx, sy = y + m.off * dy, Wl = F.wall;
   let d = Infinity;
   if (dx > 1e-9) d = Math.min(d, (Wl - sx) / dx); else if (dx < -1e-9) d = Math.min(d, (-Wl - sx) / dx);
   if (dy > 1e-9) d = Math.min(d, (Wl - sy) / dy); else if (dy < -1e-9) d = Math.min(d, (-Wl - sy) / dy);
+  if (measuredMm !== undefined) d = measuredMm / 25.4;
   return {x0: sx, y0: sy, x1: sx + dx * d, y1: sy + dy * d, d};
 }
 
@@ -204,6 +205,19 @@ function robotShape(x, y, th, ghost) {
   ctx.restore();
 }
 
+function sampleIndex() {
+  return R.ranges ? Replay.indexAt(R.t, state.t) : Math.min(R.t.length - 1, Math.round(state.t / 10));
+}
+
+function trail(end, color, width) {
+  ctx.beginPath();
+  for (let k = 0; k <= end; k++) {
+    if (!k || R.breaks?.has(k)) ctx.moveTo(X(R.x[k]), Y(R.y[k]));
+    else ctx.lineTo(X(R.x[k]), Y(R.y[k]));
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+}
+
 function draw() {
   if (!R || !W) return;
   if (!staticLayer) staticLayer = drawStatic();
@@ -211,7 +225,7 @@ function draw() {
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.drawImage(staticLayer, 0, 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const i = Math.min(R.t.length - 1, Math.round(state.t / 10));
+  const i = sampleIndex();
   const w = worldAt(state.t);
   const x = R.x[i], y = R.y[i], th = R.th[i];
 
@@ -226,18 +240,13 @@ function draw() {
 
   // path: whole route faint, driven part bright
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let k = 0; k < R.x.length; k += 2) (k ? ctx.lineTo(X(R.x[k]), Y(R.y[k])) : ctx.moveTo(X(R.x[k]), Y(R.y[k])));
-  ctx.strokeStyle = 'rgba(250,250,250,.22)'; ctx.lineWidth = 1.2; ctx.stroke();
+  trail(R.x.length - 1, 'rgba(250,250,250,.22)', 1.2);
   if (R.maxOdomErr > 0.4) {
     ctx.beginPath();
     for (let k = 0; k <= i; k += 2) (k ? ctx.lineTo(X(R.ox[k]), Y(R.oy[k])) : ctx.moveTo(X(R.ox[k]), Y(R.oy[k])));
     ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(196,181,253,.8)'; ctx.lineWidth = 1.1; ctx.stroke(); ctx.setLineDash([]);
   }
-  ctx.beginPath();
-  for (let k = 0; k <= i; k += 2) (k ? ctx.lineTo(X(R.x[k]), Y(R.y[k])) : ctx.moveTo(X(R.x[k]), Y(R.y[k])));
-  ctx.lineTo(X(x), Y(y));
-  ctx.strokeStyle = C.hi; ctx.lineWidth = 2.2; ctx.stroke();
+  trail(i, C.hi, 2.2);
 
   // goals
   F.goals.forEach(g => {
@@ -260,8 +269,8 @@ function draw() {
   w.pins.forEach(p => drawPin(p, X(p.x), Y(p.y)));
 
   // targets
-  const segI = R.seg[i], seg = segI >= 0 ? R.segments[segI] : null;
-  if (state.targets) {
+  if (state.targets && !R.ranges) {
+    const segI = R.seg[i], seg = segI >= 0 ? R.segments[segI] : null;
     R.segments.forEach(s => {
       if (!s.type.startsWith('move')) return;
       const cur = s === seg, px = X(s.target.x), py = Y(s.target.y);
@@ -291,8 +300,18 @@ function draw() {
 
   // distance sensors
   if (state.sensors) {
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(74,222,128,.45)';
-    Object.keys(Engine.SENSOR_MOUNT).forEach(n => { const r = sensorRay(n, x, y, th); if (r.d * 25.4 <= 2000) { ctx.beginPath(); ctx.moveTo(X(r.x0), Y(r.y0)); ctx.lineTo(X(r.x1), Y(r.y1)); ctx.stroke(); } });
+    for (const n of Replay.sensors) {
+      const mm = R.ranges?.[n][i];
+      if (R.ranges && !Replay.valid(mm)) continue;
+      const r = sensorRay(n, x, y, th, mm);
+      if (!R.ranges && r.d * 25.4 > 2000) continue;
+      ctx.lineWidth = R.ranges ? 1.8 : 1;
+      ctx.strokeStyle = R.ranges ? beamColor[n] : 'rgba(74,222,128,.45)';
+      line(ctx, r.x0, r.y0, r.x1, r.y1);
+      if (R.ranges) {
+        ctx.fillStyle = beamColor[n]; ctx.beginPath(); ctx.arc(X(r.x1), Y(r.y1), 3, 0, 7); ctx.fill();
+      }
+    }
   }
   R.events.forEach(e => {
     if (e.kind !== 'reset' || e.t > state.t + 60 || e.t < state.t - 900) return;
@@ -309,6 +328,7 @@ function draw() {
   const oerr = Math.hypot(x - R.ox[i], y - R.oy[i]);
   if (oerr > 0.3) robotShape(R.ox[i], R.oy[i], R.oth[i] * D2R, true);
   robotShape(x, y, th, false);
+  if (R.ranges) return;
   const cx = x + Engine.CLAW_FWD * Math.sin(th), cy = y + Engine.CLAW_FWD * Math.cos(th);
   if (w.held && R.held[i]) drawPin(w.held, X(cx), Y(cy), 1.05);
   const lift = R.lift[i];
@@ -319,8 +339,10 @@ function draw() {
 
 // ------------------------------------------------------------------ timeline
 function buildTimeline() {
-  const el = $('tl'), dur = R.duration, lim = LIMIT[R.entry.alliance];
+  const el = $('tl'), dur = R.duration || 1, lim = LIMIT[R.entry.alliance];
   let h = '';
+  if (R.ranges) for (const i of R.breaks)
+    h += `<div class="ev" style="left:${R.t[i] / dur * 100}%" title="Jump or gap at ${R.t[i]} ms"></div>`;
   if (lim && lim * 1000 < dur) h += `<div class="over" style="left:${lim * 1000 / dur * 100}%"></div><div class="limit" style="left:${lim * 1000 / dur * 100}%" title="${lim} s limit"></div>`;
   R.segments.forEach(s => {
     const cls = s.type.startsWith('move') ? (s.backwards ? 'back' : 'move') : 'turn';
@@ -343,7 +365,7 @@ function seek(t, opts) {
   el.addEventListener('pointermove', e => { if (drag) at(e); });
   el.addEventListener('pointerup', () => { drag = false; });
   el.addEventListener('pointercancel', () => { drag = false; });
-  el.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { seek(state.t - 250); e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowRight') { seek(state.t + 250); e.preventDefault(); e.stopPropagation(); } });
+  el.addEventListener('keydown', e => { if (R.ranges) return; if (e.key === 'ArrowLeft') { seek(state.t - 250); e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowRight') { seek(state.t + 250); e.preventDefault(); e.stopPropagation(); } });
 })();
 
 // ------------------------------------------------------------------ source code
@@ -492,7 +514,7 @@ function buildSysmap() {
   let s = `<svg id="sysmap" viewBox="0 0 1100 470" role="img" aria-label="autonomous() calls one route function, which commands the chassis, lift, claw and toggle and corrects its position from the distance sensors">
   <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#5a5a66"/></marker></defs>
   <text class="lbl" x="20" y="18" style="letter-spacing:.14em">BOOT · initialize() in src/main.cpp</text>`;
-  const boot = [['ui::init()', 'route list → brain picker'], ['initLift()', 'home lift, zero rotation'], ['chassis.calibrate()', 'IMU ' + dev('imu') + ' + tracking wheels'], ['mclLocalizer.start()', 'LOG_ONLY, changes nothing'], ['liftPID task', 'starts with PID off']];
+  const boot = [['ui::init()', 'route list → brain picker'], ['initLift()', 'home lift, zero rotation'], ['chassis.calibrate()', 'IMU ' + dev('imu') + ' + tracking wheels'], ['liftPID task', 'starts with PID off']];
   boot.forEach((b, k) => {
     const x = 20 + k * 216;
     s += box('b' + k, x, 28, 196, H, b[0], b[1], 'bg');
@@ -516,7 +538,6 @@ function buildSysmap() {
   });
   s += `<path class="wire" id="n-set" d="M560 ${rows[4] + 16} H538 V${rows[0] + 36} H558" marker-end="url(#ah)"/><text class="lbl" x="528" y="${rows[4] + 44}" text-anchor="end">setPose</text>`;
   s += `<text class="lbl" x="870" y="${rows[0] - 8}">odometry: IMU ${dev('imu')}, rotation ${dev('verticalEnc')} + ${dev('horizontalEnc')}</text>`;
-  s += box('n-mcl', 250, 372, 236, H, 'mclLocalizer task', '20 ms · reads odom + distance', 'bg');
   s += `</svg>`;
   $('sysmap-holder').innerHTML = s;
 }
@@ -564,9 +585,8 @@ const ROLES = {
   'src/util/autoToggle.cpp': 'toggleUntil(): spins the toggle until the optical sensor sees the colour.',
   'src/util/curveChassis.cpp': 'moveToPoseCurve() and moveToPointCurve(): LemLib motions whose speed cap follows a speedCurve() (inches travelled) or endCurve() (inches left).',
   'src/util/dynamicRelease.cpp': 'dynamicRelease(): lowers the lift until it stalls on a goal, then lets go.',
-  'src/util/mcl.cpp': 'Monte Carlo localisation task. Runs in LOG_ONLY, so it never moves the pose.',
-  'src/util/telemetry.cpp': 'CSV pose logging and printPose().',
-  'include/main.h': 'Pulls setup, op_control, autons, util and MCL into every .cpp.',
+  'src/util/telemetry.cpp': 'Captures pose and four distance readings in RAM every 10 ms, then saves a run CSV to the SD card.',
+  'include/main.h': 'Pulls setup, op_control, autons and util into every .cpp.',
   'include/eternity_template/setup.hpp': 'Every device and port, the LemLib drivetrain, PID gains and the chassis object.',
   'include/eternity_template/auton/autons.hpp': 'Includes the three route headers.',
   'include/eternity_template/auton/skills.hpp': 'Declares the skills routes.',
@@ -574,12 +594,10 @@ const ROLES = {
   'include/eternity_template/auton/tests.hpp': 'Declares the tuning tests.',
   'include/eternity_template/util/util.hpp': 'Includes every util header.',
   'include/eternity_template/util/curveChassis.hpp': 'CurveChassis: lemlib::Chassis plus moveToPoseCurve and moveToPointCurve.',
-  'include/eternity_template/util/mcl_config.hpp': 'MCL tuning. Sensor mount offsets are still zero.',
-  'include/eternity_template/util/mcl.hpp': 'MCL class and pose conversion helpers.',
   'include/eternity_template/util/distSensorReset.hpp': 'Declares resetPos(), resetPosBetweenSides() and wallDistance().',
   'include/eternity_template/util/autoToggle.hpp': 'Declares toggleUntil().',
   'include/eternity_template/op_control/lift.hpp': 'liftTarget, liftPidOn and the lift functions.',
-  'UI_GUIDE.md': 'How to edit and preview the brain UI.', 'README.md': 'Clone instructions and MCL notes.',
+  'UI_GUIDE.md': 'How to edit and preview the brain UI.', 'README.md': 'Clone instructions.',
 };
 const FOLDER_ROLES = [
   ['src/auton/tests/', 'Tuning test. Not on the brain\'s route list.'], ['src/ui/', 'Brain screen UI.'], ['sim/', 'Desktop simulator for the brain UI (not robot motion).'],
@@ -648,13 +666,104 @@ function renderAssumptions() {
 
 // ------------------------------------------------------------------ per-frame UI
 let lastNow = '';
+// ------------------------------------------------------------------ SD replay
+const beamColor = {front: C.good, right: C.turn, back: C.warn, left: C.hi};
+let simSensors = false;
+function buildPlots() {
+  let scale = 2000;
+  for (const values of Object.values(R.ranges))
+    for (const mm of values) if (Replay.valid(mm)) scale = Math.max(scale, mm);
+  $('plot-note').textContent = `Each plot spans the full run. The vertical scale is 0–${scale} mm. Gaps indicate missing readings or breaks in the trail. Drag a plot to seek.`;
+  $('plots').innerHTML = Replay.sensors.map(n => {
+    let path = '', pen = false;
+    R.ranges[n].forEach((mm, i) => {
+      if (!Replay.valid(mm)) { pen = false; return; }
+      const x = (R.t[i] * 1000 / (R.duration || 1)).toFixed(2);
+      const y = (100 - 100 * mm / scale).toFixed(2);
+      path += (pen && !R.breaks.has(i) ? 'L' : 'M') + x + ' ' + y;
+      pen = true;
+    });
+    return `<div class="plot"><header style="color:${beamColor[n]}">${n}<output id="value-${n}"></output></header>
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-label="${n} distance over time">
+      <path d="${path}" fill="none" stroke="${beamColor[n]}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <line id="marker-${n}" y2="100" stroke="white" vector-effect="non-scaling-stroke"/></svg></div>`;
+  }).join('');
+  for (const plot of $('plots').querySelectorAll('svg')) {
+    const scrub = e => {
+      const r = plot.getBoundingClientRect();
+      seek(R.duration * (e.clientX - r.left) / r.width, {pause: true});
+    };
+    plot.onpointerdown = e => { plot.setPointerCapture(e.pointerId); scrub(e); };
+    plot.onpointermove = e => { if (plot.hasPointerCapture(e.pointerId)) scrub(e); };
+  }
+}
+
+function replayFrame(i, fraction) {
+  $('tl').style.setProperty('--played', fraction * 100 + '%');
+  $('rx').textContent = R.x[i].toFixed(2);
+  $('ry').textContent = R.y[i].toFixed(2);
+  $('rth').textContent = R.oth[i].toFixed(2) + '°';
+  $('rtime').textContent = R.t[i];
+  $('sample-info').textContent = `Sample ${i + 1} / ${R.t.length} · Δt ${i ? R.t[i] - R.t[i - 1] : 0} ms · ${R.breaks.size} trail breaks`;
+  for (const n of Replay.sensors) {
+    const mm = R.ranges[n][i];
+    $('value-' + n).textContent = Replay.valid(mm) ? `${mm} mm · ${(mm / 25.4).toFixed(2)} in` :
+      mm === 9999 ? 'No return' : 'Sensor error';
+    $('marker-' + n).setAttribute('transform', `translate(${fraction * 1000} 0)`);
+  }
+}
+
+function replayMode(active) {
+  document.body.classList.toggle('replaying', active);
+  $('prev').textContent = active ? '◀ Sample' : '◀ Motion';
+  $('next').textContent = active ? 'Sample ▶' : 'Motion ▶';
+  $('prev').title = active ? 'Previous sample (left arrow)' : 'Previous motion (left arrow)';
+  $('next').title = active ? 'Next sample (right arrow)' : 'Next motion (right arrow)';
+  state.sensors = active || simSensors;
+  $('tgl-sensors').setAttribute('aria-pressed', state.sensors);
+  $('load-error').textContent = '';
+  state.t = 0;
+  setPlaying(false);
+}
+
+async function loadRun(file) {
+  let run;
+  try {
+    if (file.size > 8 * 1024 * 1024) throw Error('Choose a single route CSV under 8 MB.');
+    run = Replay.parse(await file.text());
+  } catch (err) {
+    $('load-error').textContent = file.name + ' — ' + err.message;
+    return;
+  }
+  if (!R.ranges) simSensors = state.sensors;
+  R = {...run, entry: {alliance: 'Any'}, pins: Engine.initialPins(), events: [], segments: []};
+  worldN = -1;
+  replayMode(true);
+  $('run-name').textContent = file.name;
+  $('banner').hidden = true;
+  buildTimeline(); buildPlots(); resize(); frame();
+}
+$('load-replay').onclick = () => $('run-file').click();
+$('run-file').onchange = e => {
+  const file = e.target.files[0];
+  if (file) loadRun(file);
+  e.target.value = '';
+};
+$('exit-replay').onclick = () => {
+  replayMode(false);
+  selectRoute(state.route);
+  resize();
+};
+
 function frame(follow) {
   if (!R) return;
-  const i = Math.min(R.t.length - 1, Math.round(state.t / 10));
+  const i = sampleIndex();
   draw();
-  const head = $('head'); if (head) head.style.left = `calc(${state.t / R.duration * 100}% - 1px)`;
+  const fraction = state.t / (R.duration || 1);
+  const head = $('head'); if (head) head.style.left = `calc(${fraction * 100}% - 1px)`;
   const lim = LIMIT[R.entry.alliance];
   $('clock').innerHTML = `${(state.t / 1000).toFixed(2)} s <small>/ ${(R.duration / 1000).toFixed(2)} s${lim ? ` · limit ${lim} s` : ''}</small>`;
+  if (R.ranges) return replayFrame(i, fraction);
   $('t-x').textContent = R.ox[i].toFixed(1); $('t-y').textContent = R.oy[i].toFixed(1);
   $('t-th').innerHTML = `${R.oth[i].toFixed(1)}<small>°</small>`;
   $('t-v').innerHTML = `${Math.abs(R.v[i]).toFixed(0)} <small>in/s</small>`;
@@ -693,6 +802,11 @@ function setPlaying(p) {
 }
 $('play').addEventListener('click', () => { if (!state.playing && state.t >= R.duration) state.t = 0; setPlaying(!state.playing); frame(true); });
 function stepMotion(dir) {
+  if (R.ranges) {
+    const i = sampleIndex();
+    const next = dir < 0 && state.t > R.t[i] ? i : i + dir;
+    return seek(R.t[Math.max(0, Math.min(next, R.t.length - 1))], {pause: true});
+  }
   const ts = R.segments.map(s => s.t0);
   let t;
   if (dir > 0) t = ts.find(v => v > state.t + 5); else t = [...ts].reverse().find(v => v < state.t - 250);
@@ -729,6 +843,9 @@ cv.addEventListener('click', e => {
 document.addEventListener('dragover', e => { e.preventDefault(); });
 document.addEventListener('drop', async e => {
   e.preventDefault();
+  const csv = [...e.dataTransfer.files].find(f => /\.csv$/i.test(f.name));
+  if (csv) return loadRun(csv);
+  if (R.ranges) return;
   const names = [];
   for (const f of e.dataTransfer.files) {
     const key = Object.keys(DATA.files).find(p => p.endsWith('/' + f.name) || p === f.name);
@@ -763,6 +880,7 @@ function applyData(next, note) {
   summarise(); buildSysmap(); renderAssumptions();
   let i = project.autons.findIndex(a => a.name === name);
   if (i < 0) i = Math.min(state.route, project.autons.length - 1);
+  if (R.ranges) { state.route = i; stamp(note); return; }
   state.t = t;
   selectRoute(i, true);
   if (state.viewFile && DATA.files[state.viewFile] !== undefined && state.viewFile !== R.file) showFile(state.viewFile);

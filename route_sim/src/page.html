@@ -206,6 +206,24 @@ figcaption { margin-top: 10px; color: var(--soft); font-size: 13px; max-width: 7
 .assume p { margin: 0; color: var(--soft); font-size: 13px; }
 .assume code, header code, figcaption code, .note code { font: 500 12px var(--mono); color: var(--text); }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* Recorded routes share the transport and field with the simulator. */
+.replaying :is(.routes, .tlkey, .setup, .sidecol, section.block, #tgl-targets, #stamp),
+body:not(.replaying) :is(#recording, #exit-replay) { display: none; }
+#load-replay { color: var(--hi); }
+#load-error { color: var(--bad); }
+#recording { display: grid; gap: 12px; min-width: 0; }
+.replaying .stage { margin-top: 16px; }
+.replaying .tl { height: 25px; background: linear-gradient(to right, #265571 var(--played), var(--panel) 0); }
+.replaying .tl .ev { top: 0; height: 100%; background: var(--warn); }
+#run-name { overflow-wrap: anywhere; font-size: 17px; margin: 0; }
+.record-note { color: var(--soft); font-size: 12px; margin: 0; }
+#plots { border-radius: 6px; border: 1px solid var(--line2); overflow: hidden; background: var(--panel); }
+.plot { padding: 11px 14px; }
+.plot + .plot { border-top: 1px solid var(--line2); }
+.plot header { display: flex; align-items: center; justify-content: space-between; text-transform: uppercase; font-weight: 600; font-size: 12px; letter-spacing: .08em; }
+.plot output { text-transform: none; font: 500 14px var(--mono); letter-spacing: normal; }
+.plot svg { display: block; width: 100%; height: clamp(48px, 8vh, 88px); margin-top: 6px; cursor: crosshair; touch-action: none; background: linear-gradient(transparent 49%, var(--line2) 50%, transparent 51%); }
+@media (max-width: 600px) { #recording .tele { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
@@ -215,7 +233,11 @@ figcaption { margin-top: 10px; color: var(--soft); font-size: 13px; max-width: 7
     <h1>Override route simulator</h1>
     <div class="sp"></div>
     <div class="stamp" id="stamp"></div>
+    <input type="file" id="run-file" accept=".csv,text/csv" hidden>
+    <button type="button" class="btn" id="load-replay" title="Or drop a run CSV anywhere on this page">Load run CSV</button>
+    <button type="button" class="btn" id="exit-replay">Back to simulator</button>
   </div>
+  <div role="alert" id="load-error"></div>
 
   <nav class="routes" id="routes" aria-label="Routes from auton_list.cpp"></nav>
 
@@ -256,6 +278,20 @@ figcaption { margin-top: 10px; color: var(--soft); font-size: 13px; max-width: 7
       </div>
     </div>
 
+    <aside id="recording">
+      <div class="cap">Recorded odometry · Override</div>
+      <h2 id="run-name"></h2>
+      <div class="tele">
+        <div><div class="cap">X · in</div><div class="v" id="rx"></div></div>
+        <div><div class="cap">Y · in</div><div class="v" id="ry"></div></div>
+        <div><div class="cap">Heading</div><div class="v" id="rth"></div></div>
+        <div><div class="cap">Time · ms</div><div class="v" id="rtime"></div></div>
+      </div>
+      <div class="mono record-note" id="sample-info"></div>
+      <div id="plots"></div>
+      <p class="record-note" id="plot-note"></p>
+      <p class="record-note">The path shows the brain’s estimate. Pins stay at their starting positions. Amber ticks mark pose jumps over 4 in or sample gaps over 50 ms.</p>
+    </aside>
     <div class="sidecol">
       <div class="now" id="now"></div>
       <div class="tele">
@@ -316,6 +352,7 @@ figcaption { margin-top: 10px; color: var(--soft); font-size: 13px; max-width: 7
 
 <script type="application/json" id="repo-data">/*__DATA__*/</script>
 <script>/*__ENGINE__*/</script>
+<script>/*__REPLAY__*/</script>
 <script>/*__APP__*/</script>
 </body>
 </html>
