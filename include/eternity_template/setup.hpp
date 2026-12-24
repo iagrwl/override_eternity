@@ -92,8 +92,8 @@ inline pros::Motor toggleMotor(-15, pros::MotorGearset::green); // placeholder p
 
 
 // SENSORS
-inline pros::Distance leftDistance(13); // placeholder port, 11 is now the arm
-inline pros::Distance rightDistance(19);
+inline pros::Distance leftDistance(5);
+inline pros::Distance rightDistance(6);
 inline pros::Distance frontDistance(16);
 inline pros::Distance backDistance(20);
 
