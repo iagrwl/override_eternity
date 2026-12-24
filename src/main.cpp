@@ -25,7 +25,7 @@ void initialize() {
     mclLocalizer.initializeFromChassis();
     mclLocalizer.setMode(mcl::Mode::LOG_ONLY); // switch to CORRECT only after tuning
     mclLocalizer.start();
-    ekf::start(true); // false = log only
+    ekf::start(false); // log only until the new bot's sensor offsets are measured
 
     left_dt.set_brake_mode_all(pros::motor_brake_mode_e::E_MOTOR_BRAKE_COAST);
     right_dt.set_brake_mode_all(pros::motor_brake_mode_e::E_MOTOR_BRAKE_COAST);
