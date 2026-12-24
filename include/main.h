@@ -83,6 +83,7 @@ void opcontrol(void);
 #include "eternity_template/auton/autons.hpp"
 #include "eternity_template/util/util.hpp"
 #include "eternity_template/util/mcl.hpp"
+#include "eternity_template/util/ekf.hpp"
 
 #endif
 
