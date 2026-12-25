@@ -7,8 +7,14 @@ const Replay = (() => {
     const lines = text.trim().split(/\r?\n/);
     const header = lines.shift().split(',').map(s => s.trim());
     const idx = columns.map(c => header.indexOf(c));
+    const resetColumn = header.indexOf('reset_mask');
+    const dx = header.indexOf('reset_dx_in'), dy = header.indexOf('reset_dy_in');
+    if ((dx >= 0) !== (dy >= 0)) throw Error('Both X and Y reset corrections are required.');
+    const uncorrected = dx >= 0 ? {x: [], y: [], breaks: new Set()} : null;
+    let shiftX = 0, shiftY = 0;
+    const resets = [];
     if (idx.includes(-1)) throw Error('Expected a route log with columns ' + columns.join(', '));
-    const t = [], x = [], y = [], th = [], oth = [], breaks = new Set();
+    const t = [], x = [], y = [], heading = [], breaks = new Set();
     const ranges = Object.fromEntries(sensors.map(s => [s, []]));
     if (!lines.length) throw Error('No recorded samples in this file.');
     for (const [i, line] of lines.entries()) {
@@ -19,12 +25,40 @@ const Replay = (() => {
           !Number.isSafeInteger(ms) || ms < 0 || !mm.every(Number.isInteger))
         throw Error('Invalid sample on CSV line ' + (i + 2));
       if (i && ms <= t[i - 1]) throw Error('Time must increase on CSV line ' + (i + 2));
+      if (uncorrected) {
+        // Wall resets translate the field pose without rotating it. Keep all
+        // movement between samples, even on ticks with multiple corrections.
+        const moveX = Number(cells[dx]), moveY = Number(cells[dy]);
+        if (!cells[dx].trim() || !cells[dy].trim() || !Number.isFinite(moveX) || !Number.isFinite(moveY))
+          throw Error('Invalid reset correction on CSV line ' + (i + 2));
+        shiftX += moveX; shiftY += moveY;
+        const ux = px - shiftX, uy = py - shiftY;
+        if (i && (ms - t[i - 1] > 50 || Math.hypot(ux - uncorrected.x[i - 1], uy - uncorrected.y[i - 1]) > 4))
+          uncorrected.breaks.add(i);
+        uncorrected.x.push(ux); uncorrected.y.push(uy);
+      }
+      if (resetColumn >= 0) {
+        const mask = Number(cells[resetColumn]);
+        if (!cells[resetColumn].trim() || !Number.isInteger(mask) || mask < 0 || mask > 31)
+          throw Error('Invalid reset mask on CSV line ' + (i + 2));
+        if (mask) {
+          const used = sensors.filter((_, bit) => mask & (1 << bit));
+          const names = used.map(n => n[0].toUpperCase() + n.slice(1));
+          if (mask & 16) names.push('Front reference');
+          resets.push({ms, used, label: (ms / 1000).toFixed(3) + ' s · ' + names.join(' + ')});
+        }
+      }
       // A new setPose or a sampling gap should not look like a long drive.
       if (i && (ms - t[i - 1] > 50 || Math.hypot(px - x[i - 1], py - y[i - 1]) > 4)) breaks.add(i);
-      t.push(ms); x.push(px); y.push(py); oth.push(deg); th.push(deg * Math.PI / 180);
+      t.push(ms); x.push(px); y.push(py); heading.push(deg);
       sensors.forEach((s, j) => ranges[s].push(mm[j]));
     }
-    return {t, x, y, th, oth, ox: x, oy: y, ranges, breaks, duration: t.at(-1)};
+    return {t, x, y, heading, ranges, breaks, uncorrected, duration: t.at(-1), resets, hasResetData: resetColumn >= 0};
+  }
+
+  // Use replay time so pausing and seeking keep the same highlight.
+  function activeReset(run, ms) {
+    return run.resets.findLast(event => event.ms <= ms && ms - event.ms < 600);
   }
 
   function indexAt(times, ms) {
@@ -37,6 +71,6 @@ const Replay = (() => {
     return lo;
   }
   const valid = mm => mm > 0 && mm < 9999;
-  return {parse, sensors, valid, indexAt};
+  return {parse, sensors, valid, indexAt, activeReset};
 })();
 if (typeof module !== 'undefined') module.exports = Replay;

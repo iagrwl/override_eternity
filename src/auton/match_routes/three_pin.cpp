@@ -56,9 +56,16 @@ void three_pin_C(bool isRed) {
     double offsetY = 4.6 * sin(heading) + 2 * cos(heading); // 4.6 is left-right distance from center, 2.0 is front back distance from center
     double offsetX = 4 * sin(heading) + 4.25 * cos(heading);
 
-    chassis.setPose(wallDistFront > 20 && wallDistFront < 36 ? -71 + wallDistFront * cos(theta) - offsetX : chassis.getPose().x, 
-                    wallDistLeft > 40 && wallDistLeft < 65 ? -71 + wallDistLeft * cos(theta) - offsetY : chassis.getPose().y, 
-                    chassis.getPose().theta);
+    const bool useFront = wallDistFront > 20 && wallDistFront < 36;
+    const bool useLeft = wallDistLeft > 40 && wallDistLeft < 65;
+    const auto pose = chassis.getPose();
+    if (useFront || useLeft) {
+        routeLog::applyReset(useFront ? -71 + wallDistFront * cos(theta) - offsetX : pose.x,
+                             useLeft ? -71 + wallDistLeft * cos(theta) - offsetY : pose.y,
+                             pose.theta, (useFront ? routeLog::Front : 0u) | (useLeft ? routeLog::Left : 0u));
+    } else {
+        chassis.setPose(pose.x, pose.y, pose.theta);
+    }
 
     std::cout << "heading: " << chassis.getPose().theta << " newY: " << chassis.getPose().y 
     << " theta: " << theta << 

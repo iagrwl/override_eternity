@@ -13,8 +13,9 @@ constexpr double backOffsetIn = 5.0;
 constexpr double pi = 3.14159265358979323846;
 } // namespace
 
-bool resetPos(const char* sensorName) {
+bool resetPos(const char* sensorName, bool logReset) {
     pros::Distance* sensor = nullptr;
+    routeLog::ResetSource source;
     double sensorOffsetIn = 0.0;
     double sensorAngleOffsetDeg = 0.0;
 
@@ -24,17 +25,21 @@ bool resetPos(const char* sensorName) {
     }
     if (std::strcmp(sensorName, "front") == 0) {
         sensor = &frontDistance;
+        source = routeLog::Front;
         sensorOffsetIn = frontOffsetIn;
     } else if (std::strcmp(sensorName, "left") == 0) {
         sensor = &leftDistance;
+        source = routeLog::Left;
         sensorOffsetIn = sideOffsetIn;
         sensorAngleOffsetDeg = -90.0;
     } else if (std::strcmp(sensorName, "right") == 0) {
         sensor = &rightDistance;
+        source = routeLog::Right;
         sensorOffsetIn = sideOffsetIn;
         sensorAngleOffsetDeg = 90.0;
     } else if (std::strcmp(sensorName, "back") == 0) {
         sensor = &backDistance;
+        source = routeLog::Back;
         sensorOffsetIn = backOffsetIn;
         sensorAngleOffsetDeg = 180.0;
     } else {
@@ -100,7 +105,7 @@ bool resetPos(const char* sensorName) {
             printf("resetPos(%s): reading implies invalid x position %.2f\n", sensorName, x);
             return false;
         }
-        chassis.setPose(x, pose.y, pose.theta);
+        routeLog::applyReset(x, pose.y, pose.theta, logReset ? source : 0u);
         printf("resetPos(%s): x=%.2f in, y=%.2f in, heading=%.1f deg\n",
                sensorName, x, pose.y, pose.theta);
     } else if (distanceToYWall > 0.0) {
@@ -109,7 +114,7 @@ bool resetPos(const char* sensorName) {
             printf("resetPos(%s): reading implies invalid y position %.2f\n", sensorName, y);
             return false;
         }
-        chassis.setPose(pose.x, y, pose.theta);
+        routeLog::applyReset(pose.x, y, pose.theta, logReset ? source : 0u);
         printf("resetPos(%s): x=%.2f in, y=%.2f in, heading=%.1f deg\n",
                sensorName, pose.x, y, pose.theta);
     } else {
@@ -193,8 +198,8 @@ bool resetPosBetweenSides(double spanToleranceIn) {
         return false;
     }
 
-    if (isXAxis) chassis.setPose(position, pose.y, pose.theta);
-    else chassis.setPose(pose.x, position, pose.theta);
+    routeLog::applyReset(isXAxis ? position : pose.x, isXAxis ? pose.y : position,
+                         pose.theta, routeLog::Left | routeLog::Right);
     return true;
 }
 
@@ -230,8 +235,8 @@ float wallDistance(bool shouldPrint = false, bool useRightSensor = true, bool te
     float error = odomPos - finalPos;   // + means odom thinks it's further positive than the sensor does
 
     if (!testing) {
-        if (isXAxis) chassis.setPose(finalPos, pose.y, pose.theta);
-        else         chassis.setPose(pose.x, finalPos, pose.theta);
+        routeLog::applyReset(isXAxis ? finalPos : pose.x, isXAxis ? pose.y : finalPos,
+                             pose.theta, useRightSensor ? routeLog::Right : routeLog::Left);
     }
 
     if (shouldPrint) {

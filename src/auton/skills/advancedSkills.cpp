@@ -15,15 +15,17 @@ static double refJump = 0;
 
 static void safeFrontReset() {
     lemlib::Pose before = chassis.getPose();
-    bool ok = resetPos("front");
+    bool ok = resetPos("front", false);
     double jump = chassis.getPose().x - before.x;
     if (!haveRef) {
         haveRef = ok;
         refJump = jump;
     } else if (!ok || jump < refJump - 3) {
         printf("safeFrontReset: bad reading (%.2f, trip 1 was %.2f), using trip 1's\n", jump, refJump);
-        chassis.setPose(before.x + refJump, before.y, before.theta);
+        routeLog::applyReset(before.x + refJump, before.y, before.theta, routeLog::FrontReference);
+        return;
     }
+    if (ok) routeLog::markReset(routeLog::Front);
 }
 
 // slow move onto the goal, then wait (300 to 700 ms) until the robot has stopped

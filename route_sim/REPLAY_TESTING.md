@@ -1,37 +1,58 @@
 # Test a three_pin_C replay without the robot
 
-These three CSVs come from running [three_pin_C(true)](../src/auton/match_routes/three_pin.cpp) through the project's Override simulator. The red route starts on the left wall facing right. The files contain estimated pose and four simulated wall distances at 10 ms intervals. You can use them offline with a browser.
+These synthetic CSVs capture an earlier version of the red [three_pin_C(true)](../src/auton/match_routes/three_pin.cpp) route. The robot starts on the left wall facing right. The viewer replays stored samples, so later edits to your C++ code won't change these paths. Everything runs offline.
 
 ## 1. Play a 15-second match
 
 1. Double-click [index.html](index.html) in the `route_sim` folder to open it in Chrome or Edge.
-2. Click **Load run CSV** and choose [synthetic_three_pin_C_red_match.csv](samples/synthetic_three_pin_C_red_match.csv) from the `samples` folder. Dragging the CSV onto the page also works.
+2. The [match sample](samples/synthetic_three_pin_C_red_match.csv) is already loaded. To switch runs, click **Open CSV** or drop a CSV onto the page. Click **Load sample** to return.
 3. Check for **1,501 samples**, **0 trail breaks**, and **15.00 s** total. Both endpoints count.
-4. Click **Play**. The bright trail shows the robot's estimated path so far. The faint trail shows the remaining route. Click **Sensors** to hide or show the colored rays.
-5. Pause and drag a sensor plot to seek. Use the left and right arrows to step one sample at a time. Watch the **Time · ms** readout for exact checkpoints.
+4. Click **Play** or press Space. The bright trail shows the robot's estimated path so far. The faint trail shows the remaining route. Toggle **Rays** to hide or show the colored sensor lines.
+5. Drag the timeline or any sensor plot to seek. Use the left and right arrows to step one sample at a time. The elapsed time appears next to the play controls. Home and End jump to the first and last samples.
 
 | Time (ms) | Expected result |
 | ---: | --- |
 | 0 | X = −61.50 in, Y = 0.00 in, heading = 90°. Back reads 165 mm, both sides read 1,664 mm, and front says **No return**. |
 | 3,490 | Near the first drop, the robot faces down at about 181°. Right reads 459 mm. |
-| 8,400 → 8,410 | The route corrects its pose from about (−43.03, −22.10) to (−43.48, −22.62) in. The correction is small enough to keep the trail continuous. |
+| 8,400 | The corrected pose is about (−43.49, −22.62) in. The dashed cyan robot is at (−43.04, −22.10) in. |
 | 14,350 | Near the third drop, heading reads about 367°. The logged angle continues past 360°, so the robot faces about 7° clockwise from up. |
 | 15,000 | Playback ends mid-turn near (−44.59, −50.22) in, heading 289.91°. |
 
-## 2. Compare the full route
+## 2. Inspect a distance reset
+
+Use **Resets** below the sensor plots to pause at any pink triangle. Check **Rays** to see the highlighted sensors. Their lines turn solid pink for 0.6 seconds of replay time or until another reset occurs. The first two corrections are just 40 ms apart, so try each from the menu.
+
+| Match sample time | Sensors used |
+| --- | --- |
+| 0.530 s | Right and left together |
+| 0.570 s | Back |
+| 2.690 s | Right |
+| 8.400 s | Front and left together |
+
+Even the first reset, which leaves the position unchanged, gets a marker. The sample labels come from the original simulation events. On the brain, the recorder tags the first sample after each correction. Multiple sources between two samples share a marker. A **Front reference** label means the skills route used a saved correction, so no live ray is highlighted for that source.
+
+### Compare with uncorrected odometry
+
+1. Leave **Without resets** checked. At the start, the green and dashed cyan robots overlap.
+2. Select **8.400 s · Front + Left** in **Resets** and check **Zoom**. The gap should read **0.69 in**. The white dot marks the recorded position and the cyan ring marks the position without distance corrections.
+3. Toggle **Without resets** off to view the recorded path alone. Turn it back on and press Home to see the gap return to zero.
+
+The comparison keeps the same heading and travel between samples. Only the X and Y corrections are removed. The demo uses the before and after positions from the original simulation, with the corrected pose shown on the reset frame. For real runs, upload the updated robot program before recording so the CSV includes `reset_dx_in` and `reset_dy_in`.
+
+## 3. Compare the full route
 
 Load [synthetic_three_pin_C_red_full.csv](samples/synthetic_three_pin_C_red_full.csv). The first 15 seconds match the previous CSV exactly. The simulated last turn runs until **15,500 ms** and ends near **269.72°**. The full file has **1,551 samples**. This timing comes from the simulator. Use a real recording to assess match timing on the robot.
 
-## 3. Test drift and missing data
+## 4. Test drift and missing data
 
 Load [synthetic_three_pin_C_red_drift.csv](samples/synthetic_three_pin_C_red_drift.csv). This simulation uses 2% tracking distance error and 0.5% IMU rotation error. The route responds to those estimates, so its path and timing change. Two additional faults were inserted into the exported CSV.
 
 - **3,000–3,490 ms** — the right sensor shows **Sensor error** and its ray disappears. At 3,500 ms it reads 454 mm again.
 - **10,000 → 10,100 ms** — step forward once from 10,000 ms. The next sample has a 100 ms interval. Expect one amber tick, one trail break, and **1,492 samples** total.
 
-The sensor model sees walls only. A distance over 2,000 mm produces `9999` (**No return**). The injected sensor error uses `2147483647`. Pins stay in their starting positions during CSV replay because the recorder only logs pose and ranges. The synthetic tests exercise playback and parsing. Hardware timing, SD writes, and camera alignment still require separate checks.
+The sample sensor model sees walls only. A distance over 2,000 mm produces `9999` (**No return**). The injected sensor error uses `2147483647`. The field is a static reference. The robot log contains pose and distances only.
 
-## 4. Optional developer checks
+## 5. Optional developer checks
 
 From the repository root, run the tests with Node.js. The supplied CSVs are ready to use without regenerating them.
 
@@ -39,9 +60,4 @@ From the repository root, run the tests with Node.js. The supplied CSVs are read
 node --test route_sim/replay.test.js
 ```
 
-After editing the red route, regenerate all three sample files and rebuild the browser page with the following commands. Route changes may shift the checkpoints above.
-
-```sh
-node route_sim/generate_samples.js
-python route_sim/build.py
-```
+Keep `index.html`, `src`, and `samples` together. There is no build step or local server to start.
