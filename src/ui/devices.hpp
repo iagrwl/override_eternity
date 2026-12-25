@@ -21,8 +21,7 @@
     UI_MOTOR("RIGHT 1", right_dt, 0)       \
     UI_MOTOR("RIGHT 2", right_dt, 1)       \
     UI_MOTOR("RIGHT 3", right_dt, 2)       \
-    UI_MOTOR("LIFT A", lift, 0)            \
-    UI_MOTOR("LIFT B", lift, 1)            \
+    UI_MOTOR("ARM", lift, 0)               \
     UI_MOTOR("CLAW", claw, 0)
 
 #define UI_SENSORS(UI_SENSOR)                       \
