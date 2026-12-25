@@ -11,9 +11,9 @@ extern ui::Console console;
 // controller
 inline pros::Controller controller(pros::E_CONTROLLER_MASTER);
 
-// drivetrain (negative port = reversed). new bot: directions not checked yet
-inline pros::MotorGroup left_dt({-8, -9, -10}, pros::MotorGearset::blue);
-inline pros::MotorGroup right_dt({1, 2, 3}, pros::MotorGearset::blue);
+// drivetrain (negative port = reversed)
+inline pros::MotorGroup left_dt({8, 9, 10}, pros::MotorGearset::blue);
+inline pros::MotorGroup right_dt({-1, -2, -3}, pros::MotorGearset::blue);
 
 inline lemlib::Drivetrain drivetrain(&left_dt,
                                      &right_dt,
@@ -25,7 +25,7 @@ inline lemlib::Drivetrain drivetrain(&left_dt,
 
 // odom sensors
 
-inline pros::Imu imu(21); 
+inline pros::Imu imu(7); 
 
 inline pros::Rotation horizontalEnc(18);
 inline pros::Rotation verticalEnc(4);
