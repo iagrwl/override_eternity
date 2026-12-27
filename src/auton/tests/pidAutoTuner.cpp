@@ -859,12 +859,15 @@ struct OdomSensor {
     const char* name;
     int port;
     pros::DeviceType type;
+    bool configured;
 };
 
 const OdomSensor ODOM_SENSORS[] = {
-    {"V", "Vertical wheel", verticalEnc.get_port(), pros::DeviceType::rotation},
-    {"H", "Horizontal wheel", horizontalEnc.get_port(), pros::DeviceType::rotation},
-    {"IMU", "IMU", imu.get_port(), pros::DeviceType::imu},
+    {"V", "Vertical wheel", verticalEnc.get_port(), pros::DeviceType::rotation,
+     sensors.vertical1 == &verticalTrackingWheel || sensors.vertical2 == &verticalTrackingWheel},
+    {"H", "Horizontal wheel", horizontalEnc.get_port(), pros::DeviceType::rotation,
+     sensors.horizontal1 == &horizontalTrackingWheel || sensors.horizontal2 == &horizontalTrackingWheel},
+    {"IMU", "IMU", imu.get_port(), pros::DeviceType::imu, sensors.imu == &imu},
 };
 
 // writes the missing sensors as short names into `out` (e.g. "H18 IMU12") and
@@ -874,7 +877,7 @@ int missingOdomSensors(char* out, size_t outSize) {
     size_t len = 0;
     out[0] = '\0';
     for (const OdomSensor& s : ODOM_SENSORS) {
-        if (pros::Device::get_plugged_type(s.port) == s.type) continue;
+        if (!s.configured || pros::Device::get_plugged_type(s.port) == s.type) continue;
         missing++;
         int n = snprintf(out + len, outSize - len, "%s%s%d", len > 0 ? " " : "", s.shortName, s.port);
         if (n > 0) len += std::min((size_t)n, outSize - len - 1);
@@ -899,7 +902,7 @@ void checkOdomSensors() {
         pros::screen::set_pen(pros::Color::white);
         int line = 3;
         for (const OdomSensor& s : ODOM_SENSORS) {
-            if (pros::Device::get_plugged_type(s.port) == s.type) continue;
+            if (!s.configured || pros::Device::get_plugged_type(s.port) == s.type) continue;
             pros::screen::print(pros::E_TEXT_MEDIUM, line++, "%s not found on port %d", s.name, s.port);
         }
         pros::screen::print(pros::E_TEXT_MEDIUM, line + 1, "Check the cable and port. Pose will be wrong.");

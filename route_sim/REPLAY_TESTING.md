@@ -1,3 +1,28 @@
+## Save a practice run over USB on Windows
+
+1. Upload the updated robot program once. Use **Auton > TEST RUN** with field control disconnected.
+2. After the run, keep the program running. Starting another recording replaces the RAM buffer.
+3. Close PROS Terminal and any other serial monitors. Connect the Brain directly by USB.
+4. Double-click **Receive USB.cmd** in this folder. Wait for "Listening", then tap **TOOLS > USB EXPORT** on the Brain.
+5. Wait for **Saved** on the computer. Drop the newest CSV from **recordings** onto **index.html** opened in a browser.
+
+If detection fails, find the VEX User Port in Windows Device Manager under Ports.
+From this folder run `& ".\Receive USB.cmd" -Port COM5` in PowerShell, replacing COM5 with the actual User Port.
+If interrupted, wait until the Brain finishes sending, restart the receiver and tap USB EXPORT again.
+The transfer takes at least 5 ms per sample. A 15-second recording takes about 8 seconds or more.
+Avoid starting another test during export because the recorder is busy.
+The optional SD copy still saves automatically when a card is installed.
+
+## Compare EKF and raw odometry
+
+Open index.html and click **Try EKF demo** for an illustrative eight-second drive.
+For a real comparison, use **Open CSV** with the USB recording or an SD card runNNNNN.csv.
+The solid green path follows the recorded pose. Dashed cyan reconstructs raw odometry
+by removing EKF translations and manual distance resets during the run. Both share
+the recorded heading. To isolate EKF corrections, run without manual resets.
+The gap measures disagreement. Check accuracy against a measured field position.
+Older logs only support removing recorded manual resets when those offsets are present.
+
 # Test a three_pin_C replay without the robot
 
 These synthetic CSVs capture an earlier version of the red [three_pin_C(true)](../src/auton/match_routes/three_pin.cpp) route. The robot starts on the left wall facing right. The viewer replays stored samples, so later edits to your C++ code won't change these paths. Everything runs offline.

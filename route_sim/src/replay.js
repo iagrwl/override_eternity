@@ -10,7 +10,11 @@ const Replay = (() => {
     const resetColumn = header.indexOf('reset_mask');
     const dx = header.indexOf('reset_dx_in'), dy = header.indexOf('reset_dy_in');
     if ((dx >= 0) !== (dy >= 0)) throw Error('Both X and Y reset corrections are required.');
-    const uncorrected = dx >= 0 ? {x: [], y: [], breaks: new Set()} : null;
+    const raw = ['raw_x_in', 'raw_y_in', 'ekf_enabled'].map(k => header.indexOf(k));
+    const hasRaw = raw.some(k => k >= 0);
+    if (hasRaw && raw.includes(-1)) throw Error('Incomplete raw odometry columns.');
+    let ekfEnabled = null;
+    const uncorrected = hasRaw || dx >= 0 ? {x: [], y: [], breaks: new Set()} : null;
     let shiftX = 0, shiftY = 0;
     const resets = [];
     if (idx.includes(-1)) throw Error('Expected a route log with columns ' + columns.join(', '));
@@ -25,14 +29,23 @@ const Replay = (() => {
           !Number.isSafeInteger(ms) || ms < 0 || !mm.every(Number.isInteger))
         throw Error('Invalid sample on CSV line ' + (i + 2));
       if (i && ms <= t[i - 1]) throw Error('Time must increase on CSV line ' + (i + 2));
-      if (uncorrected) {
+      if (dx >= 0) {
         // Wall resets translate the field pose without rotating it. Keep all
         // movement between samples, even on ticks with multiple corrections.
         const moveX = Number(cells[dx]), moveY = Number(cells[dy]);
         if (!cells[dx].trim() || !cells[dy].trim() || !Number.isFinite(moveX) || !Number.isFinite(moveY))
           throw Error('Invalid reset correction on CSV line ' + (i + 2));
         shiftX += moveX; shiftY += moveY;
-        const ux = px - shiftX, uy = py - shiftY;
+      }
+      if (uncorrected) {
+        let ux = px - shiftX, uy = py - shiftY;
+        if (hasRaw) {
+          const [rx, ry, mode] = raw.map(k => cells[k].trim() ? Number(cells[k]) : NaN);
+          if (![rx, ry].every(Number.isFinite) || ![0, 1].includes(mode) ||
+              (i && ekfEnabled !== Boolean(mode))) throw Error('Invalid odometry on CSV line ' + (i + 2));
+          ekfEnabled = Boolean(mode);
+          ux = rx; uy = ry;
+        }
         if (i && (ms - t[i - 1] > 50 || Math.hypot(ux - uncorrected.x[i - 1], uy - uncorrected.y[i - 1]) > 4))
           uncorrected.breaks.add(i);
         uncorrected.x.push(ux); uncorrected.y.push(uy);
@@ -53,7 +66,7 @@ const Replay = (() => {
       t.push(ms); x.push(px); y.push(py); heading.push(deg);
       sensors.forEach((s, j) => ranges[s].push(mm[j]));
     }
-    return {t, x, y, heading, ranges, breaks, uncorrected, duration: t.at(-1), resets, hasResetData: resetColumn >= 0};
+    return {t, x, y, heading, ranges, breaks, uncorrected, ekfEnabled, duration: t.at(-1), resets, hasResetData: resetColumn >= 0};
   }
 
   // Use replay time so pausing and seeking keep the same highlight.

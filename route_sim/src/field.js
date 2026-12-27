@@ -3,6 +3,7 @@ const Field = (() => {
   const svg = document.getElementById('field');
   const red = '#fd6867', blue = '#5b9eff', yellow = '#ffd365';
   const mounts = {front: 5.25, right: 5.5, back: 3, left: 5.5};
+  const current = {front: [4, 3.8], right: [4.3, -2.25], left: [4.3, 2.25]};
   let layout = '';
   for (let i = -72; i < 72; i += 24) {
     for (let j = -72; j < 72; j += 24) {
@@ -91,8 +92,9 @@ const Field = (() => {
       beam.classList.toggle('active', !!reset?.used.includes(name));
       beam.style.display = Replay.valid(mm) ? '' : 'none';
       if (!Replay.valid(mm)) return;
-      const start = mounts[name], end = start + mm / 25.4;
-      beam.setAttribute('transform', `translate(${x} ${y}) rotate(${run.heading[i] + 90 * k})`);
+      const [start, side] = run.ekfEnabled !== null && current[name] || [mounts[name], 0];
+      const end = start + mm / 25.4;
+      beam.setAttribute('transform', `translate(${x} ${y}) rotate(${run.heading[i] + 90 * k}) translate(${side} 0)`);
       beam.firstElementChild.setAttribute('y1', -start);
       beam.firstElementChild.setAttribute('y2', -end);
       beam.lastElementChild.setAttribute('cy', -end);

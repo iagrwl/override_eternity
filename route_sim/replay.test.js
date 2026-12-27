@@ -5,9 +5,23 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Replay = require('./src/replay');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
-const recorderHeader = read('src/util/telemetry.cpp').match(/"(elapsed_ms,.*?)\\n"/)[1];
+const currentHeader = read('src/util/telemetry.cpp').match(/"(elapsed_ms,.*?)\\n"/)[1];
+const recorderHeader = currentHeader.split(',raw_x_in')[0];
 const header = recorderHeader.replace(',reset_dx_in,reset_dy_in', '');
 const first = '0,-61.5,0,90,100,9999,2147483647,400,0';
+
+test('recorded raw coordinates already exclude manual and EKF corrections', () => {
+  const log = [currentHeader, first + ',0,0,-61.5,0,1',
+    '10,-57,2,90,100,500,-1,400,1,3,1,-61,0,1'].join('\n');
+  const run = Replay.parse(log);
+  assert.equal(run.ekfEnabled, true);
+  assert.deepEqual(run.uncorrected.x, [-61.5,-61]);
+  assert.equal(run.uncorrected.y[1], 0);
+  assert.equal(run.resets.length, 1);
+  assert.equal(Replay.parse(currentHeader + '\n' + first + ',0,0,-61.5,0,0').ekfEnabled, false);
+  assert.throws(() => Replay.parse(log.replace(',-61,0,1', ',,0,1')));
+  assert.throws(() => Replay.parse(log.replace(',raw_x_in', '')));
+});
 
 test('recorder header, units, orientation, sensor order and missing returns', () => {
   const run = Replay.parse('\ufeff' + recorderHeader + '\r\n' + first + ',0,0\r\n');

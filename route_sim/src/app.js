@@ -64,6 +64,11 @@ function render(ms) {
     run.hasResetData ? 'No resets' : 'No reset data';
   const compare = run.uncorrected && $('compare').checked;
   Field.show(run, i, reset, compare, $('zoom').checked);
+  $('raw-pose').hidden = !compare || run.ekfEnabled === null;
+  if (!$('raw-pose').hidden) {
+    const raw = run.uncorrected;
+    $('raw-pose').textContent = 'Raw X ' + raw.x[i].toFixed(2) + ' · Y ' + raw.y[i].toFixed(2) + ' in';
+  }
   $('gap').textContent = compare ? 'Gap ' + Math.hypot(run.x[i] - run.uncorrected.x[i],
     run.y[i] - run.uncorrected.y[i]).toFixed(2) + ' in' : '';
   $('x').textContent = run.x[i].toFixed(2);
@@ -75,7 +80,8 @@ function render(ms) {
     const mm = run.ranges[name][i];
     $(name).parentElement.classList.toggle('active', !!reset?.used.includes(name));
     $(name).classList.toggle('missing', !Replay.valid(mm));
-    $(name).textContent = Replay.valid(mm) ? mm + ' mm' : mm === 9999 ? 'No return' : 'Sensor error';
+    $(name).textContent = name === 'back' && mm === -1 && run.ekfEnabled !== null ? 'Not fitted' :
+      Replay.valid(mm) ? mm + ' mm' : mm === 9999 ? 'No return' : 'Sensor error';
     $(name + '-cursor').setAttribute('transform', 'translate(' + 1000 * run.t[i] / (run.duration || 1) + ' 0)');
   }
 }
@@ -125,6 +131,9 @@ document.addEventListener('keydown', e => {
 
 function load(csv, filename) {
   run = Replay.parse(csv);
+  $('recorded').textContent = run.ekfEnabled === null ? 'Recorded pose' :
+    run.ekfEnabled ? 'EKF pose' : 'EKF off';
+  $('comparison-label').textContent = run.ekfEnabled === null ? 'Without resets' : 'Raw odometry';
   $('compare').disabled = !run.uncorrected;
   $('compare').checked = !!run.uncorrected;
   $('compare-note').hidden = !!run.uncorrected;
@@ -164,4 +173,18 @@ $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 document.ondragover = e => e.preventDefault();
 document.ondrop = e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); };
 $('demo').onclick = () => load(demoCSV);
+$('ekf-demo').onclick = () => {
+  // Illustrative northbound drive with accumulating lateral drift.
+  const rows = ['elapsed_ms,x_in,y_in,theta_deg,front_mm,right_mm,back_mm,left_mm,raw_x_in,raw_y_in,ekf_enabled'];
+  for (let i = 0; i <= 400; i++) {
+    const t = i / 400, y = -36 * Math.cos(Math.PI * t);
+    const drift = 8 * t * t;
+    const x = drift - 7 * Math.floor(i / 4) ** 2 / 10000;
+    const front = y < -11 ? -1 : Math.round((67 - y) * 25.4);
+    rows.push([i * 20, x, y, 0, front, 1694, -1, 1694, drift, y, 1].join(','));
+  }
+  load(rows.join('\n'), 'Lateral drift');
+  $('source').textContent = 'Synthetic EKF demo';
+  $('play').click();
+};
 load(demoCSV);

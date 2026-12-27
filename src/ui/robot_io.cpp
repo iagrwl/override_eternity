@@ -150,6 +150,8 @@ void wallReset(bool rightSensor) {
     ui::log("wall reset (%s sensor) -> %.1f", rightSensor ? "right" : "left", v);
 }
 
+const char* exportUsb() { return routeLog::exportUsb(); }
+
 void togglePivot() {
     isPivotOut = !isPivotOut;
     clawPivot.set_value(isPivotOut);
