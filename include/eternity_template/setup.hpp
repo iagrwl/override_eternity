@@ -33,7 +33,7 @@ inline pros::Rotation verticalEnc(4);
 //horz is 2
 
 inline lemlib::TrackingWheel horizontalTrackingWheel(&horizontalEnc, lemlib::Omniwheel::NEW_2 * 24/25.7, +2.1);
-inline lemlib::TrackingWheel verticalTrackingWheel(&verticalEnc, lemlib::Omniwheel::NEW_275, +0.25);
+inline lemlib::TrackingWheel verticalTrackingWheel(&verticalEnc, lemlib::Omniwheel::NEW_275, -0.5);
 
 
 inline lemlib::OdomSensors sensors(&verticalTrackingWheel,   // v1

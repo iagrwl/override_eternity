@@ -231,7 +231,8 @@ void init() {
 }
 
 void start() { begin(State::practice); }
-void startMatch() { begin(pros::competition::is_connected() ? State::match : State::practice); }
+// save when auton ends. a controller timed run counts as connected and never reaches driver
+void startMatch() { begin(State::practice); }
 
 void finish() {
     transition(State::practice, State::finishing);
