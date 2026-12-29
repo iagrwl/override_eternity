@@ -171,7 +171,6 @@ void zeroPose() { robot.x = robot.y = robot.theta = 0; }
 void tareLift() { robot.liftDeg = 0; }
 void wallReset(bool right) { ui::log("[sim] wall reset (%s)", right ? "right" : "left"); }
 void togglePivot() { robot.pivotOut = !robot.pivotOut; }
-const char* exportUsb() { return "USB export requires a V5 Brain"; }
 
 void runAsync(void (*)(), const char* name) {
     if (running) return;

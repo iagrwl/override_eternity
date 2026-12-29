@@ -3,33 +3,7 @@ const $ = id => document.getElementById(id);
 let run, time, index, lastTick, animation, playing = false;
 const seconds = ms => (ms / 1000).toFixed(2) + ' s';
 
-function showDiagnostics(frame) {
-  if (!frame) return;
-  $('uncertainty').textContent = 'σX ' + frame.sdX.toFixed(2) + ' · σY ' + frame.sdY.toFixed(2);
-  const metric = v => v < 0 || v === 2147483647 ? '—' : v;
-  for (const name of Replay.tracked) {
-    const d = frame[name], row = $('decision-' + name);
-    const [label, color] = Replay.decisions[d.status];
-    row.style.borderColor = row.firstElementChild.style.color = color;
-    row.firstElementChild.textContent = name.toUpperCase() + ' · ' + label;
-    const inches = Replay.valid(d.mm) ? (d.mm / 25.4).toFixed(2) : '—';
-    const expected = d.expected < 0 ? '—' : d.expected.toFixed(2);
-    row.children[1].textContent = 'Measured ' + inches + ' in · Expected ' + expected + ' in';
-    row.children[2].textContent = 'Gain ' + d.gain.toFixed(4) + ' · Size ' + metric(d.size) + ' · Confidence ' + metric(d.confidence);
-  }
-}
-
 function buildSensors() {
-  $('diagnostics').hidden = !run.diagnostics;
-  $('ekf-note').textContent = !run.diagnostics ? 'EKF decisions were not recorded in this file.' :
-    run.ekfEnabled ? '' : 'Log only · corrections were not applied to the robot.';
-  $('decisions').replaceChildren();
-  for (const name of Replay.tracked) {
-    const row = document.createElement('div');
-    row.id = 'decision-' + name;
-    row.innerHTML = '<strong></strong><div></div><div></div>';
-    $('decisions').append(row);
-  }
   $('sensors').replaceChildren();
   for (const name of Replay.sensors) {
     const row = document.createElement('div');
@@ -90,12 +64,6 @@ function render(ms) {
     run.hasResetData ? 'No resets' : 'No reset data';
   const compare = run.uncorrected && $('compare').checked;
   Field.show(run, i, reset, compare, $('zoom').checked);
-  showDiagnostics(run.diagnostics?.[i]);
-  $('raw-pose').hidden = !compare || run.ekfEnabled === null;
-  if (!$('raw-pose').hidden) {
-    const raw = run.uncorrected;
-    $('raw-pose').textContent = 'Raw X ' + raw.x[i].toFixed(2) + ' · Y ' + raw.y[i].toFixed(2) + ' in';
-  }
   $('gap').textContent = compare ? 'Gap ' + Math.hypot(run.x[i] - run.uncorrected.x[i],
     run.y[i] - run.uncorrected.y[i]).toFixed(2) + ' in' : '';
   $('x').textContent = run.x[i].toFixed(2);
@@ -107,8 +75,7 @@ function render(ms) {
     const mm = run.ranges[name][i];
     $(name).parentElement.classList.toggle('active', !!reset?.used.includes(name));
     $(name).classList.toggle('missing', !Replay.valid(mm));
-    $(name).textContent = name === 'back' && mm === -1 && run.ekfEnabled !== null ? 'Not fitted' :
-      Replay.valid(mm) ? mm + ' mm' : mm === 9999 ? 'No return' : 'Sensor error';
+    $(name).textContent = Replay.valid(mm) ? mm + ' mm' : mm === 9999 ? 'No return' : 'Sensor error';
     $(name + '-cursor').setAttribute('transform', 'translate(' + 1000 * run.t[i] / (run.duration || 1) + ' 0)');
   }
 }
@@ -158,9 +125,6 @@ document.addEventListener('keydown', e => {
 
 function load(csv, filename) {
   run = Replay.parse(csv);
-  $('recorded').textContent = run.ekfEnabled === null ? 'Recorded pose' :
-    run.ekfEnabled ? 'EKF pose' : 'EKF off';
-  $('comparison-label').textContent = run.ekfEnabled === null ? 'Without resets' : 'Raw odometry';
   $('compare').disabled = !run.uncorrected;
   $('compare').checked = !!run.uncorrected;
   $('compare-note').hidden = !!run.uncorrected;
@@ -200,26 +164,4 @@ $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 document.ondragover = e => e.preventDefault();
 document.ondrop = e => { e.preventDefault(); openFile(e.dataTransfer.files[0]); };
 $('demo').onclick = () => load(demoCSV);
-$('ekf-demo').onclick = () => {
-  // Illustrative northbound drive with accumulating lateral drift.
-  const rows = ['elapsed_ms,x_in,y_in,theta_deg,front_mm,right_mm,back_mm,left_mm,raw_x_in,raw_y_in,ekf_enabled,' + Replay.diagnosticColumns.join(',')];
-  for (let i = 0; i <= 400; i++) {
-    const t = i / 400, y = -36 * Math.cos(Math.PI * t);
-    const drift = 8 * t * t;
-    const x = drift - 7 * Math.floor(i / 4) ** 2 / 10000;
-    const front = y < -11 ? 9999 : Math.round((67 - y) * 25.4);
-    const blocked = i > 140 && i < 200;
-    const small = i >= 260 && i < 300;
-    const right = blocked ? 320 : small ? 1650 : 1694;
-    const status = front === 9999 ? 'no_return' : i > 360 ? 'used_y' : 'motion';
-    rows.push([i * 20, x, y, 0, front, right, -1, 1694, drift, y, 1,
-      i * 20, 0.4, 0.72, status, front, 67 - y, status === 'used_y' ? 0.08 : 0,
-      front === 9999 ? -1 : 85, front === 9999 ? -1 : 60,
-      blocked ? 'outlier' : small ? 'small' : 'used_x', right, 66.7 - x, blocked || small ? 0 : 0.02,
-      blocked || small ? 15 : 92, 58, 'used_x', 1694, 66.7 + x, 0.02, 95, 59].join(','));
-  }
-  load(rows.join('\n'), 'Lateral drift');
-  $('source').textContent = 'Synthetic EKF demo';
-  $('play').click();
-};
 load(demoCSV);

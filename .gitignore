@@ -18,4 +18,3 @@ temp.errors
 # desktop UI simulator build cache
 sim/.cache/
 sim/screenshots/
-route_sim/recordings/

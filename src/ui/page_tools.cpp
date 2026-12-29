@@ -10,8 +10,9 @@ static lv_obj_t* s_info = nullptr;
 static lv_obj_t* s_memBar = nullptr;
 static int s_pending = -1;
 
+// first four buttons are instant utilities, the rest are routines that drive
 static const char* kUtility[] = {"CALIBRATE IMU", "ZERO POSE", "TARE LIFT", "TOGGLE PIVOT"};
-static constexpr int kUtilityCount = sizeof(kUtility) / sizeof(kUtility[0]);
+static constexpr int kUtilityCount = 4;
 
 static void runPending() {
     const hw::Routine* list;
@@ -55,7 +56,7 @@ static void buildTools(lv_obj_t* parent) {
     const hw::Routine* list;
     int n = hw::testRoutines(&list);
 
-    // Four per row, with driving routines after the utilities.
+    // 4 per row: utilities on the first row, routines after
     static const char* map[32];
     int m = 0, col = 0;
     auto add = [&](const char* txt) {
@@ -113,13 +114,10 @@ static void buildTools(lv_obj_t* parent) {
     lv_obj_set_pos(panel, 0, 150);
     lv_obj_set_size(panel, 426, 50);
 
-    auto usb = makeButton(panel, "USB EXPORT", 120, 26, [](lv_event_t*) {
-        if (snapshot().compConnected || hw::routineRunning())
-            toast("Export after testing, off field control", color::warn());
-        else
-            toast(hw::exportUsb(), color::accent2());
-    });
-    lv_obj_set_pos(usb, 0, 0);
+    lv_obj_t* cap = lv_label_create(panel);
+    lv_obj_add_style(cap, &styles().caption, 0);
+    lv_label_set_text_static(cap, "SYSTEM");
+    lv_obj_set_pos(cap, 0, 10);
 
     s_memBar = lv_bar_create(panel);
     lv_obj_remove_style_all(s_memBar);

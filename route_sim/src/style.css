@@ -40,10 +40,6 @@ dt, .hint, #info, label, #duration, #sample { font-size:13px; color:var(--soft) 
 .comparison label::after { border-top:2px dashed var(--ghost); margin:0 0 0 4px }
 #compare { margin-left:0; accent-color:var(--ghost) }
 #compare-note { margin-top:5px }
-#ekf-note:not(:empty), #diagnostics { margin-top:14px }
-#decisions > div { margin:9px 0; padding-left:10px; border-left:3px solid; font:13px/1.5 "Segoe UI",sans-serif; font-variant-numeric:tabular-nums }
-#decisions strong { letter-spacing:.03em }
-#uncertainty { font-size:13px }
 dd, output, #duration, #sample { font-family:Consolas, monospace; font-variant-numeric:tabular-nums }
 dd { margin-top:5px; font-size:clamp(17px,1.7vw,22px) }
 label { gap:4px; cursor:pointer }

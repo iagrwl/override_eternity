@@ -208,7 +208,6 @@ void zeroPose();
 void tareLift();
 void wallReset(bool rightSensor);
 void togglePivot();
-const char* exportUsb();
 void runAsync(void (*fn)(), const char* name);
 bool routineRunning();
 void abortRoutine();

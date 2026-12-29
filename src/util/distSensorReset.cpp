@@ -1,5 +1,4 @@
 #include "main.h"
-#include "eternity_template/util/distanceMounts.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -8,7 +7,9 @@
 namespace {
 constexpr double fieldHalfSizeIn = 71.0;
 constexpr double mmPerIn = 25.4;
-using namespace distanceMounts;
+constexpr double frontOffsetIn = 5.25;
+constexpr double sideOffsetIn = 5.5;
+constexpr double backOffsetIn = 5.0;
 constexpr double pi = 3.14159265358979323846;
 } // namespace
 
@@ -16,7 +17,6 @@ bool resetPos(const char* sensorName, bool logReset) {
     pros::Distance* sensor = nullptr;
     routeLog::ResetSource source;
     double sensorOffsetIn = 0.0;
-    double beamRightIn = 0.0;
     double sensorAngleOffsetDeg = 0.0;
 
     if (sensorName == nullptr) {
@@ -26,22 +26,24 @@ bool resetPos(const char* sensorName, bool logReset) {
     if (std::strcmp(sensorName, "front") == 0) {
         sensor = &frontDistance;
         source = routeLog::Front;
-        sensorOffsetIn = frontForward;
-        beamRightIn = frontRight;
+        sensorOffsetIn = frontOffsetIn;
     } else if (std::strcmp(sensorName, "left") == 0) {
         sensor = &leftDistance;
         source = routeLog::Left;
-        sensorOffsetIn = sideOutward;
-        beamRightIn = sideForward;
+        sensorOffsetIn = sideOffsetIn;
         sensorAngleOffsetDeg = -90.0;
     } else if (std::strcmp(sensorName, "right") == 0) {
         sensor = &rightDistance;
         source = routeLog::Right;
-        sensorOffsetIn = sideOutward;
-        beamRightIn = -sideForward;
+        sensorOffsetIn = sideOffsetIn;
         sensorAngleOffsetDeg = 90.0;
+    } else if (std::strcmp(sensorName, "back") == 0) {
+        sensor = &backDistance;
+        source = routeLog::Back;
+        sensorOffsetIn = backOffsetIn;
+        sensorAngleOffsetDeg = 180.0;
     } else {
-        printf("resetPos: unknown sensor '%s'; use front, left, or right\n", sensorName);
+        printf("resetPos: unknown sensor '%s'; use front, back, left, or right\n", sensorName);
         return false;
     }
 
@@ -69,10 +71,8 @@ bool resetPos(const char* sensorName, bool logReset) {
     double angleRad = (pose.theta + sensorAngleOffsetDeg) * pi / 180.0;
     double directionX = std::sin(angleRad);
     double directionY = std::cos(angleRad);
-    double offsetX = sensorOffsetIn * directionX + beamRightIn * directionY;
-    double offsetY = sensorOffsetIn * directionY - beamRightIn * directionX;
-    double sensorX = pose.x + offsetX;
-    double sensorY = pose.y + offsetY;
+    double sensorX = pose.x + sensorOffsetIn * directionX;
+    double sensorY = pose.y + sensorOffsetIn * directionY;
 
     double distanceToXWall = 1e9;
     double distanceToYWall = 1e9;
@@ -98,8 +98,9 @@ bool resetPos(const char* sensorName, bool logReset) {
         return false;
     }
 
+    double measuredDistanceIn = distanceIn + sensorOffsetIn;
     if (distanceToXWall > 0.0 && distanceToXWall <= distanceToYWall) {
-        double x = xWall - offsetX - distanceIn * directionX;
+        double x = xWall - measuredDistanceIn * directionX;
         if (std::abs(x) > fieldHalfSizeIn) {
             printf("resetPos(%s): reading implies invalid x position %.2f\n", sensorName, x);
             return false;
@@ -108,7 +109,7 @@ bool resetPos(const char* sensorName, bool logReset) {
         printf("resetPos(%s): x=%.2f in, y=%.2f in, heading=%.1f deg\n",
                sensorName, x, pose.y, pose.theta);
     } else if (distanceToYWall > 0.0) {
-        double y = yWall - offsetY - distanceIn * directionY;
+        double y = yWall - measuredDistanceIn * directionY;
         if (std::abs(y) > fieldHalfSizeIn) {
             printf("resetPos(%s): reading implies invalid y position %.2f\n", sensorName, y);
             return false;
@@ -174,12 +175,11 @@ bool resetPosBetweenSides(double spanToleranceIn) {
         return false;
     }
 
-    // Both beams pass through a point ahead of the turning center.
-    double forwardShift = sideForward * (isXAxis ? -directionY : directionX);
-    double rightWallIn = (rightIn + sideOutward) * std::abs(along);
-    double leftWallIn = (leftIn + sideOutward) * std::abs(along);
-    double toNegativeWall = (along < 0 ? rightWallIn : leftWallIn) - forwardShift;
-    double toPositiveWall = (along < 0 ? leftWallIn : rightWallIn) + forwardShift;
+    // distances from the robot centre to each wall, measured along the axis
+    double rightWallIn = (rightIn + sideOffsetIn) * std::abs(along);
+    double leftWallIn = (leftIn + sideOffsetIn) * std::abs(along);
+    double toNegativeWall = along < 0 ? rightWallIn : leftWallIn;
+    double toPositiveWall = along < 0 ? leftWallIn : rightWallIn;
 
     double span = toNegativeWall + toPositiveWall;
     double position = (toNegativeWall - toPositiveWall) / 2.0;
@@ -206,16 +206,33 @@ bool resetPosBetweenSides(double spanToleranceIn) {
 // reads a side distance sensor, works out which wall it's facing from the robot's
 // heading, and snaps that axis of the odom pose to the wall (walls at +/-71 in).
 float wallDistance(bool shouldPrint = false, bool useRightSensor = true, bool testing = false) {
-    const float distanceIn = (useRightSensor ? rightDistance.get() : leftDistance.get()) / mmPerIn;
-    const lemlib::Pose pose = chassis.getPose();
-    const double heading = pose.theta * pi / 180.0;
-    const double rightX = std::cos(heading), rightY = -std::sin(heading);
-    const bool isXAxis = std::abs(rightX) > std::abs(rightY);
-    const double beam = (useRightSensor ? 1 : -1) * (isXAxis ? rightX : rightY);
-    const double shift = sideForward * (isXAxis ? -rightY : rightX);
-    const double projected = (distanceIn + sideOutward) * beam + shift;
-    const float correctedDist = std::abs(projected);
-    const float finalPos = std::copysign(fieldHalfSizeIn, beam) - projected;
+    float offsetX = useRightSensor ? 1.6 : 1.6;
+    float offsetY = useRightSensor ? -0.5 : 2.0;
+
+    float distanceIn = (useRightSensor ? rightDistance.get() : leftDistance.get()) / 25.4 + offsetX;
+
+    float angDeg = chassis.getPose().theta;
+    float angRad = angDeg * M_PI / 180.0;
+
+    float angle = fmod(angDeg, 360.0);
+    if (angle < 0) angle += 360.0;
+
+    float rotatedX = offsetX * cos(angRad) - offsetY * sin(angRad);
+    float rotatedY = offsetX * sin(angRad) + offsetY * cos(angRad);
+
+    // which axis the sensor is looking down, and which wall (+71 or -71) for the right
+    // sensor; the left sensor faces the opposite wall.
+    bool isXAxis = (angle >= 315 || angle < 45) || (angle >= 135 && angle < 225);
+    int wallSign = (angle >= 315 || angle < 45) || (angle >= 225 && angle < 315) ? 1 : -1;
+    if (!useRightSensor) wallSign = -wallSign;
+
+    float correctedDist = isXAxis ? distanceIn * fabs(cos(angRad)) + fabs(rotatedX)
+                                  : distanceIn * fabs(sin(angRad)) + fabs(rotatedY);
+    float finalPos = wallSign * (71 - correctedDist);
+
+    lemlib::Pose pose = chassis.getPose();
+    float odomPos = isXAxis ? pose.x : pose.y;
+    float error = odomPos - finalPos;   // + means odom thinks it's further positive than the sensor does
 
     if (!testing) {
         routeLog::applyReset(isXAxis ? finalPos : pose.x, isXAxis ? pose.y : finalPos,
@@ -224,9 +241,10 @@ float wallDistance(bool shouldPrint = false, bool useRightSensor = true, bool te
 
     if (shouldPrint) {
         std::cout << std::fixed << std::setprecision(2)
-              << "Distance: " << distanceIn << "\n"
+              << "Distance: " << (distanceIn - offsetX) << "\n"
               << "Corrected: " << correctedDist << ", Axis: " << (isXAxis ? "X" : "Y") << "\n"
-              << "Reset pos: " << finalPos << std::endl;
+              << "Reset pos: " << finalPos << "\n"
+              << "raw" << distanceIn - offsetX << std::endl;
     }
 
     return finalPos;

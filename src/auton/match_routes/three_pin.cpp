@@ -1,11 +1,17 @@
 #include "main.h"
 
+// inches from robot center to each side distance sensor, both measured.
+static const float LEFT_SENSOR_OFFSET = 5.5;
+static const float RIGHT_SENSOR_OFFSET = 5.5;
+
 void three_pin_C(bool isRed) {
 
-    // toggleColor.set_led_pwm(90);
-    // toggleUntil(isRed ? "red" : "blue");
+    toggleColor.set_led_pwm(90);
+    toggleUntil(isRed ? "red" : "blue");
 
     chassis.setPose(-61.5, 0, 90);
+    if (!resetPosBetweenSides()) printf("two-sided y reset rejected, keeping y = 0\n");
+    if (!resetPos("back")) printf("back sensor reset failed, keeping x = -61.5\n");
     chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
     liftPidOn = true;
     printf("starting pose: x = %.2f, y = %.2f, theta = %.2f\n",
@@ -15,10 +21,11 @@ void three_pin_C(bool isRed) {
     claw.move(-127);
     liftTarget = 10;
     chassis.moveToPoint(-58, 0, 700);
-    chassis.moveToPoseCurve(-48, -24, 180, 1200, {.lead = 0.48, .minSpeed = 50},
+    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 50},
                             speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
     // chassis.turnToHeading(-180, 300, {}, false);
     pros::delay(100);
+    resetPos("right");
     liftTarget = 0;
     pros::delay(400);
     claw.move(127);
@@ -27,11 +34,9 @@ void three_pin_C(bool isRed) {
     chassis.moveToPoint(-48, -4, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     
     // pickup
-    chassis.turnToPoint(-24,-24,500,{.maxSpeed=80},false);
-    
-    chassis.moveToPose(-30, -18, 135, 1200, {.maxSpeed = 60, .minSpeed = 30, .earlyExitRange = 3}, false);
+    chassis.turnToPoint(-24,-23,500,{.maxSpeed=80},false);
     claw.move(-127);
-    chassis.moveToPose(-24,-24,135, 1000,{}, false);
+    chassis.moveToPoint(-24,-23,1800,{.maxSpeed=40}, false);
     std::cout << "x: " << chassis.getPose().x
               << " y: " << chassis.getPose().y
               << " theta: " << chassis.getPose().theta
@@ -43,6 +48,33 @@ void three_pin_C(bool isRed) {
     //drop off
     chassis.moveToPoint(-43,-24,1100,{.maxSpeed = 70},false);
     
+    double wallDistLeft = leftDistance.get_distance() / 25.4; 
+    double wallDistFront = frontDistance.get_distance() / 25.4;
+
+    double heading = chassis.getPose(true).theta;
+    double theta = fabs(3 * M_PI / 2.0 - heading);
+    double offsetY = 4.6 * sin(heading) + 2 * cos(heading); // 4.6 is left-right distance from center, 2.0 is front back distance from center
+    double offsetX = 4 * sin(heading) + 4.25 * cos(heading);
+
+    const bool useFront = wallDistFront > 20 && wallDistFront < 36;
+    const bool useLeft = wallDistLeft > 40 && wallDistLeft < 65;
+    const auto pose = chassis.getPose();
+    if (useFront || useLeft) {
+        routeLog::applyReset(useFront ? -71 + wallDistFront * cos(theta) - offsetX : pose.x,
+                             useLeft ? -71 + wallDistLeft * cos(theta) - offsetY : pose.y,
+                             pose.theta, (useFront ? routeLog::Front : 0u) | (useLeft ? routeLog::Left : 0u));
+    } else {
+        chassis.setPose(pose.x, pose.y, pose.theta);
+    }
+
+    std::cout << "heading: " << chassis.getPose().theta << " newY: " << chassis.getPose().y 
+    << " theta: " << theta << 
+    " offsetY: " << offsetY << std::endl;
+
+    std::cout << "heading: " << chassis.getPose().theta << " newX: " << chassis.getPose().x 
+    << " theta: " << theta << 
+    " offsetX: " << offsetX << " walldist: " << wallDistFront << std::endl;
+
     liftTarget = 0;
     // chassis.moveToPoint()
     pros::delay(450);
@@ -74,10 +106,12 @@ void three_pin_C(bool isRed) {
 void three_pin_F(bool isRed) {
 
 
-    // toggleColor.set_led_pwm(90);
-    // toggleUntil(isRed ? "red" : "blue");
+    toggleColor.set_led_pwm(90);
+    toggleUntil(isRed ? "red" : "blue");
 
     chassis.setPose(0, -61.5, 0);
+    if (!resetPosBetweenSides()) printf("two-sided y reset rejected, keeping y = 0\n");
+    if (!resetPos("back")) printf("back sensor reset failed, keeping x = -61.5\n");
     chassis.setBrakeMode(pros::E_MOTOR_BRAKE_HOLD);
     liftPidOn = true;
     printf("starting pose: x = %.2f, y = %.2f, theta = %.2f\n",

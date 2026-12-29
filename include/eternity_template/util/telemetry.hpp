@@ -7,7 +7,6 @@ void markReset(unsigned sources);
 // Apply a position-only wall correction and track its translation for replay.
 void applyReset(float x, float y, float heading, unsigned sources);
 void init();
-const char* exportUsb();
 void start();
 void startMatch();
 void finish();

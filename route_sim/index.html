@@ -27,7 +27,6 @@
       <section>
         <div class="row"><span class="label" id="source">Sample run</span><button id="demo" hidden>Load sample</button></div>
         <h2 id="name"></h2>
-        <button id="ekf-demo">Try EKF demo</button>
         <div id="info"></div>
       </section>
       <section>
@@ -38,21 +37,14 @@
           <div><dt>Heading</dt><dd id="heading"></dd></div>
         </dl>
         <div class="row comparison">
-          <label><input type="checkbox" id="compare" checked> <span id="comparison-label">Without resets</span></label>
+          <label><input type="checkbox" id="compare" checked> Without resets</label>
           <output id="gap"></output>
         </div>
-        <div id="raw-pose" class="hint" hidden></div>
         <div id="compare-note" class="hint" hidden>This CSV has no reset offsets.</div>
       </section>
       <section>
         <div class="row"><h3>Distance sensors</h3><label><input type="checkbox" id="rays" checked> Rays</label></div>
         <div id="sensors"></div>
-        <div id="ekf-note" class="hint"></div>
-        <div id="diagnostics" hidden>
-          <div class="row"><h3>EKF decisions</h3><output id="uncertainty"></output></div>
-          <div id="decisions"></div>
-          <div class="hint">Rays use the latest EKF reading. Plots show raw samples. σ is estimated position uncertainty in inches.</div>
-        </div>
         <label id="reset-row">Resets
           <select id="resets" aria-label="Jump to distance reset"></select>
         </label>

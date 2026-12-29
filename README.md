@@ -15,7 +15,7 @@ No robot handy? Follow the [three_pin_C replay test guide](route_sim/REPLAY_TEST
 
 The [recorder](src/util/telemetry.cpp) targets 10 ms per sample and uses a fixed 12,001-sample RAM buffer (about two minutes). It keeps the first samples if the buffer fills and reports truncation. It waits for the last chassis motion on normal completion. Disable or a brain abort ends capture early.
 
-Runs save as soon as the route finishes or the robot is disabled, whether started from the brain, a controller timed run, or a competition switch. Stopping the program or losing power before the save completes can lose the run.
+Brain tests save immediately after capture. With a competition connection, the recorder holds autonomous samples in RAM through the period break and driver control. It saves when driver control is disabled. For an autonomous-only switch test, disable and unplug the switch with the program still running to release the pending save. Stopping the program or losing power before the save completes can lose the run.
 
 | CSV columns | Meaning |
 | --- | --- |
