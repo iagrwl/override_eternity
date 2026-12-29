@@ -15,7 +15,7 @@ void three_pin_C(bool isRed) {
     claw.move(-127);
     liftTarget = 10;
     chassis.moveToPoint(-58, 0, 700);
-    chassis.moveToPoseCurve(-47, -24, 180, 1200, {.lead = 0.48, .minSpeed = 50},
+    chassis.moveToPoseCurve(-48, -24, 180, 1200, {.lead = 0.48, .minSpeed = 50},
                             speedCurve({{0, 127}, {12, 127}, {23, 17}}), false);
     // chassis.turnToHeading(-180, 300, {}, false);
     pros::delay(100);
@@ -27,9 +27,11 @@ void three_pin_C(bool isRed) {
     chassis.moveToPoint(-48, -4, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
     
     // pickup
-    chassis.turnToPoint(-24,-23,500,{.maxSpeed=80},false);
+    chassis.turnToPoint(-24,-24,500,{.maxSpeed=80},false);
+    
+    chassis.moveToPose(-30, -18, 135, 1200, {.maxSpeed = 60, .minSpeed = 30, .earlyExitRange = 3}, false);
     claw.move(-127);
-    chassis.moveToPoint(-24,-23,1800,{.maxSpeed=40}, false);
+    chassis.moveToPose(-24,-24,135, 1000,{}, false);
     std::cout << "x: " << chassis.getPose().x
               << " y: " << chassis.getPose().y
               << " theta: " << chassis.getPose().theta

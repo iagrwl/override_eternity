@@ -65,8 +65,8 @@ void competition_initialize() {
 void autonomous() {
     routeLog::startMatch();
     //ui::runSelectedAuton();
-    //three_pin_C(true);
-    advancedSkills();
+    three_pin_C(true);
+    // advancedSkills();
     // lateralSweepTest();
     chassis.waitUntilDone();
     routeLog::finish();
