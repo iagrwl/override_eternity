@@ -2,11 +2,45 @@
 const Replay = (() => {
   'use strict';
   const sensors = ['front', 'right', 'back', 'left'];
+  const tracked = ['front', 'right', 'left'];
+  const decisions = {
+    used_x: ['Used X', '#6befa6'], used_y: ['Used Y', '#6befa6'],
+    outlier: ['Outlier', '#ff746e'], turn: ['Turning', '#ffcf68'],
+    small: ['Small object', '#ef9aff'],
+    motion: ['Moving along beam', '#ffcf68'], angle: ['Off angle', '#ffcf68'],
+    corner: ['Corner', '#b4bec7'], range: ['Out of range', '#b4bec7'],
+    error: ['Sensor error', '#ff746e'], no_return: ['No return', '#b4bec7'],
+    pending: ['Waiting', '#b4bec7']
+  };
+  const diagnosticColumns = ['ekf_tick_ms', 'ekf_sd_x_in', 'ekf_sd_y_in',
+    ...tracked.flatMap(n => ['status','mm','expected_in','gain','size','confidence'].map(k => 'ekf_' + n + '_' + k))];
+  function readFrame(cells, indices, line) {
+    const invalid = () => { throw Error('Invalid EKF diagnostics on CSV line ' + line); };
+    const fields = indices.map(k => cells[k].trim());
+    const number = k => {
+      if (!fields[k] || !Number.isFinite(+fields[k])) invalid();
+      return +fields[k];
+    };
+    const frame = {tick: number(0), sdX: number(1), sdY: number(2)};
+    if (!Number.isSafeInteger(frame.tick) || frame.tick < 0 || frame.sdX < 0 || frame.sdY < 0) invalid();
+    tracked.forEach((name, i) => {
+      const k = 3 + i * 6, status = fields[k];
+      const mm = number(k+1), expected = number(k+2), gain = number(k+3);
+      const size = number(k+4), confidence = number(k+5);
+      if (!Object.hasOwn(decisions, status) || gain < 0 || gain > 1 ||
+          ![mm,size,confidence].every(Number.isInteger)) invalid();
+      frame[name] = {status, mm, expected, gain, size, confidence};
+    });
+    return frame;
+  }
   const columns = ['elapsed_ms', 'x_in', 'y_in', 'theta_deg', ...sensors.map(s => s + '_mm')];
   function parse(text) {
     const lines = text.trim().split(/\r?\n/);
     const header = lines.shift().split(',').map(s => s.trim());
     const idx = columns.map(c => header.indexOf(c));
+    const diagnosticIndices = diagnosticColumns.map(c => header.indexOf(c));
+    const diagnostics = diagnosticIndices.some(k => k >= 0) ? [] : null;
+    if (diagnostics && diagnosticIndices.includes(-1)) throw Error('Incomplete EKF diagnostics.');
     const resetColumn = header.indexOf('reset_mask');
     const dx = header.indexOf('reset_dx_in'), dy = header.indexOf('reset_dy_in');
     if ((dx >= 0) !== (dy >= 0)) throw Error('Both X and Y reset corrections are required.');
@@ -29,6 +63,7 @@ const Replay = (() => {
           !Number.isSafeInteger(ms) || ms < 0 || !mm.every(Number.isInteger))
         throw Error('Invalid sample on CSV line ' + (i + 2));
       if (i && ms <= t[i - 1]) throw Error('Time must increase on CSV line ' + (i + 2));
+      if (diagnostics) diagnostics.push(readFrame(cells, diagnosticIndices, i + 2));
       if (dx >= 0) {
         // Wall resets translate the field pose without rotating it. Keep all
         // movement between samples, even on ticks with multiple corrections.
@@ -66,7 +101,7 @@ const Replay = (() => {
       t.push(ms); x.push(px); y.push(py); heading.push(deg);
       sensors.forEach((s, j) => ranges[s].push(mm[j]));
     }
-    return {t, x, y, heading, ranges, breaks, uncorrected, ekfEnabled, duration: t.at(-1), resets, hasResetData: resetColumn >= 0};
+    return {t, x, y, heading, ranges, breaks, uncorrected, ekfEnabled, diagnostics, duration: t.at(-1), resets, hasResetData: resetColumn >= 0};
   }
 
   // Use replay time so pausing and seeking keep the same highlight.
@@ -84,6 +119,6 @@ const Replay = (() => {
     return lo;
   }
   const valid = mm => mm > 0 && mm < 9999;
-  return {parse, sensors, valid, indexAt, activeReset};
+  return {parse, sensors, valid, indexAt, activeReset, tracked, decisions, diagnosticColumns};
 })();
 if (typeof module !== 'undefined') module.exports = Replay;

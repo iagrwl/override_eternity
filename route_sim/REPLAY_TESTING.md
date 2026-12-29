@@ -1,3 +1,21 @@
+## Inspect a filter update
+
+Open a new CSV or click **Try EKF demo** for illustrative data. At 3.5 seconds in the demo
+the right sensor sees an obstruction. Pause and step with the arrow keys.
+
+The decision panel and rays use the most recent filter update. Raw plots sample independently.
+Rows with the same ekf_tick_ms describe one update (Brain uptime in milliseconds).
+Count distinct ticks when calculating acceptance rates. Older files have no decision data.
+
+- Green indicates a measurement used for X or Y. Gain is the fraction of the projected discrepancy used.
+- Red indicates an outlier or device error. Amber indicates turning, motion along the beam or oblique incidence.
+- Gray indicates a corner or range exclusion. Missing returns have no ray.
+- Measured and expected ranges are in inches from the sensor face. Expected range uses the predicted first wall hit.
+- Purple means the small-object check rejected an otherwise eligible reading. Try the demo at 5.5 seconds.
+  Relative sizes 0–44 are rejected. Unknown sizes bypass this check. Confidence is diagnostic only.
+  Older recordings keep their original decisions.
+- The X and Y standard deviations describe filter uncertainty after the update. They do not measure actual position error.
+
 ## Save a practice run over USB on Windows
 
 1. Upload the updated robot program once. Use **Auton > TEST RUN** with field control disconnected.

@@ -6,6 +6,8 @@ function Save-RouteTransfer($Reader, [string]$Directory) {
     $expected = 0
     $previous = -1
     $header = 'elapsed_ms,x_in,y_in,theta_deg,front_mm,right_mm,back_mm,left_mm,reset_mask,reset_dx_in,reset_dy_in,raw_x_in,raw_y_in,ekf_enabled'
+    $extended = $header + ',ekf_tick_ms,ekf_sd_x_in,ekf_sd_y_in,ekf_front_status,ekf_front_mm,ekf_front_expected_in,ekf_front_gain,ekf_front_size,ekf_front_confidence,ekf_right_status,ekf_right_mm,ekf_right_expected_in,ekf_right_gain,ekf_right_size,ekf_right_confidence,ekf_left_status,ekf_left_mm,ekf_left_expected_in,ekf_left_gain,ekf_left_size,ekf_left_confidence'
+    $pattern = '^(\d+)(,-?\d+\.\d{5}){3}(,-?\d+){5}(,-?\d+\.\d{5}){4},[01]'
     while ($null -ne ($line = $Reader.ReadLine())) {
         $line = $line.TrimEnd([char]13)
         if (!$expected) {
@@ -28,12 +30,15 @@ function Save-RouteTransfer($Reader, [string]$Directory) {
         }
         if ($line.StartsWith('@ROUTE_')) { throw 'Interrupted transfer. Retry USB EXPORT.' }
         if (!$rows.Count) {
-            if ($line -eq $header) { $rows.Add($line) }
+            if ($line -eq $extended) {
+                $pattern += ',\d+(,\d+\.\d{4}){2}(,(used_x|used_y|turn|motion|angle|corner|range|no_return|error|outlier|small|pending),-?\d+,-?\d+\.\d{4},\d+\.\d{6},-?\d+,-?\d+){3}'
+            } elseif ($line -ne $header) { continue }
+            $rows.Add($line)
             continue
         }
         # Ignore EKF diagnostics and other non-CSV console messages.
         if ($line -notmatch '^\d+,') { continue }
-        if ($line -notmatch '^(\d+)(,-?\d+\.\d{5}){3}(,-?\d+){5}(,-?\d+\.\d{5}){4},[01]$' -or
+        if ($line -notmatch ($pattern + '$') -or
             [long]$Matches[1] -le $previous -or $rows.Count -gt $expected) {
             throw 'Damaged or out-of-order row. Retry USB EXPORT.'
         }

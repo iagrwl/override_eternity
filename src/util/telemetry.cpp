@@ -14,6 +14,7 @@ struct Sample {
     unsigned resetMask;
     float resetDx, resetDy;
     float rawX, rawY;
+    ekf::Diagnostics diagnostics;
 };
 
 // Only the persistent worker touches the buffer, even if PROS deletes the
@@ -67,13 +68,25 @@ FILE* openRun(char (&path)[32]) {
     return nullptr;
 }
 
-constexpr char header[] = "elapsed_ms,x_in,y_in,theta_deg,front_mm,right_mm,back_mm,left_mm,reset_mask,reset_dx_in,reset_dy_in,raw_x_in,raw_y_in,ekf_enabled\n";
+constexpr char header[] = "elapsed_ms,x_in,y_in,theta_deg,front_mm,right_mm,back_mm,left_mm,reset_mask,reset_dx_in,reset_dy_in,raw_x_in,raw_y_in,ekf_enabled,ekf_tick_ms,ekf_sd_x_in,ekf_sd_y_in,ekf_front_status,ekf_front_mm,ekf_front_expected_in,ekf_front_gain,ekf_front_size,ekf_front_confidence,ekf_right_status,ekf_right_mm,ekf_right_expected_in,ekf_right_gain,ekf_right_size,ekf_right_confidence,ekf_left_status,ekf_left_mm,ekf_left_expected_in,ekf_left_gain,ekf_left_size,ekf_left_confidence\n";
 
 bool writeRow(FILE* file, const Sample& s) {
-    return fprintf(file, "%lu,%.5f,%.5f,%.5f,%ld,%ld,%ld,%ld,%u,%.5f,%.5f,%.5f,%.5f,%d\n",
+    const auto& d = s.diagnostics;
+    char line[640];
+    int used = snprintf(line, sizeof line, "%lu,%.5f,%.5f,%.5f,%ld,%ld,%ld,%ld,%u,%.5f,%.5f,%.5f,%.5f,%d,%lu,%.4f,%.4f",
                    (unsigned long)s.ms, s.x, s.y, s.theta, (long)s.front,
                    (long)s.right, (long)s.back, (long)s.left, s.resetMask,
-                   s.resetDx, s.resetDy, s.rawX, s.rawY, int(baseline.enabled)) > 0;
+                   s.resetDx, s.resetDy, s.rawX, s.rawY, int(baseline.enabled),
+                   (unsigned long)d.tick, d.sdX, d.sdY);
+    if (used < 0 || used >= int(sizeof line)) return false;
+    for (const auto& r : d.sensors) {
+        int n = snprintf(line + used, sizeof line - used, ",%s,%ld,%.4f,%.6f,%ld,%ld",
+                         r.status, (long)r.mm, r.expected, r.gain, (long)r.size, (long)r.confidence);
+        if (n < 0 || used + n >= int(sizeof line) - 1) return false;
+        used += n;
+    }
+    line[used++] = '\n';
+    return fwrite(line, 1, used, file) == size_t(used);
 }
 
 void sendUsb() {
@@ -146,6 +159,7 @@ void record() {
                 const unsigned filterVersion = ekf::revision();
                 const auto p = chassis.getPose();
                 const auto applied = ekf::applied();
+                const auto diagnostics = ekf::diagnostics();
                 // A touchscreen test can enable corrections just after recording starts.
                 baseline.enabled = baseline.enabled || applied.enabled;
                 const float dx = correctionX.load(), dy = correctionY.load();
@@ -163,7 +177,7 @@ void record() {
                     }
                     samples[count++] = {ms, p.x, p.y, p.theta, frontDistance.get(),
                                         rightDistance.get(), -1 /* no rear sensor */, leftDistance.get(), mask,
-                                        dx - lastX, dy - lastY, ux + originX, uy + originY};
+                                        dx - lastX, dy - lastY, ux + originX, uy + originY, diagnostics};
                     lastX = dx;
                     lastY = dy;
                     mask = 0;

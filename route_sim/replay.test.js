@@ -5,10 +5,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Replay = require('./src/replay');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
-const currentHeader = read('src/util/telemetry.cpp').match(/"(elapsed_ms,.*?)\\n"/)[1];
+const extendedHeader = read('src/util/telemetry.cpp').match(/"(elapsed_ms,.*?)\\n"/)[1];
+const currentHeader = extendedHeader.split(',ekf_tick_ms')[0];
 const recorderHeader = currentHeader.split(',raw_x_in')[0];
 const header = recorderHeader.replace(',reset_dx_in,reset_dy_in', '');
 const first = '0,-61.5,0,90,100,9999,2147483647,400,0';
+
+test('filter decisions use their own readings and preserve repeated ticks', () => {
+  const tail = ',0,0,-61.5,0,1,120,0.45,0.32,used_y,105,4.5,0.12,65,50,outlier,722,55,0,20,45,turn,9999,23,0,-1,-1';
+  const log = [extendedHeader, first + tail, '10' + first.slice(1) + tail].join('\n');
+  const run = Replay.parse(log);
+  assert.equal(run.ranges.front[0], 100);
+  assert.equal(run.diagnostics[0].front.mm, 105);
+  assert.equal(run.diagnostics[0].front.gain, 0.12);
+  assert.equal(run.diagnostics[0].right.status, 'outlier');
+  assert.equal(run.diagnostics[0].left.status, 'turn');
+  assert.deepEqual(run.diagnostics[0], run.diagnostics[1]);
+  for (const bad of ['bad', '0', '']) assert.throws(() => Replay.parse(log.replace('used_y', bad)));
+  assert.throws(() => Replay.parse(log.replace('0.12,65', '1.2,65')));
+  assert.throws(() => Replay.parse(log.replace('ekf_front_gain', 'lost')));
+  assert.equal(Replay.parse(currentHeader + '\n' + first + ',0,0,-61.5,0,1').diagnostics, null);
+});
 
 test('recorded raw coordinates already exclude manual and EKF corrections', () => {
   const log = [currentHeader, first + ',0,0,-61.5,0,1',

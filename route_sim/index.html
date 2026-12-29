@@ -47,6 +47,12 @@
       <section>
         <div class="row"><h3>Distance sensors</h3><label><input type="checkbox" id="rays" checked> Rays</label></div>
         <div id="sensors"></div>
+        <div id="ekf-note" class="hint"></div>
+        <div id="diagnostics" hidden>
+          <div class="row"><h3>EKF decisions</h3><output id="uncertainty"></output></div>
+          <div id="decisions"></div>
+          <div class="hint">Rays use the latest EKF reading. Plots show raw samples. σ is estimated position uncertainty in inches.</div>
+        </div>
         <label id="reset-row">Resets
           <select id="resets" aria-label="Jump to distance reset"></select>
         </label>

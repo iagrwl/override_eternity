@@ -88,7 +88,10 @@ const Field = (() => {
     svg.querySelector('#robot').setAttribute('transform', `translate(${x} ${y}) rotate(${run.heading[i]})`);
     svg.querySelector('#travelled').setAttribute('d', recordedPath(i));
     Replay.sensors.forEach((name, k) => {
-      const beam = svg.querySelector('#beam-' + name), mm = run.ranges[name][i];
+      const beam = svg.querySelector('#beam-' + name);
+      const reading = run.diagnostics?.[i][name];
+      const mm = reading?.mm ?? run.ranges[name][i];
+      beam.style.color = reading ? Replay.decisions[reading.status][1] : 'var(--' + name + ')';
       beam.classList.toggle('active', !!reset?.used.includes(name));
       beam.style.display = Replay.valid(mm) ? '' : 'none';
       if (!Replay.valid(mm)) return;
