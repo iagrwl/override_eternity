@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Override · Route planner</title>
+  <link rel="stylesheet" href="src/style.css">
+  <link rel="stylesheet" href="src/planner.css">
+  <script defer src="src/replay.js"></script>
+  <script defer src="src/field.js"></script>
+  <script defer src="src/plan.js"></script>
+  <script defer src="src/planner.js"></script>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="var(--accent)" stroke-width="2.3" aria-hidden="true">
+    <path d="M5 21L13 7L23 19"/><g fill="var(--bg)"><circle cx="5" cy="21" r="3"/><circle cx="13" cy="7" r="3"/><circle cx="23" cy="19" r="3"/></g>
+  </svg>
+  <h1>Route planner</h1><a class="mode" href="index.html">Replay ↗</a>
+  <nav><button id="undo">Undo</button><button id="redo">Redo</button><button id="new">New</button>
+  <button id="import">Open plan</button><input hidden type="file" id="file" accept=".json">
+  <button id="save">Save plan</button></nav>
+</header>
+<main>
+  <div class="board">
+    <div class="row toolbar">
+      <label>Click to add <select id="tool"><option value="moveToPoint">Move to point</option><option value="moveToPose">Move to pose</option><option value="turnToPoint">Face point</option><option value="turnToHeading">Turn to heading</option><option value="swingToPoint">Swing to point</option><option value="swingToHeading">Swing to heading</option></select></label>
+      <label>Snap <select id="snap"><option value="0.1">0.1 in</option><option value=".5" selected>½ in</option><option value="1">1 in</option><option value="6">6 in</option></select></label>
+    </div>
+    <svg id="field" viewBox="-82 -78 160 160" aria-label="Click to add a step. Drag numbered targets or the heading handle."></svg>
+    <div class="row" id="preview-row">
+      <button id="preview">Preview</button>
+      <input id="progress" type="range" min="0" max="1" step="0.01" value="0" aria-label="Preview route by step">
+      <output id="progress-label">Start</output>
+    </div>
+    <div class="row"><output id="cursor">X — &nbsp; Y —</output><span class="key">Forward</span><span class="key reverse">Reverse</span><output id="distance"></output></div>
+    <p class="hint">Drag the start or a numbered target. Drag the gold handle to rotate. Headings increase clockwise from north. Curves and robot footprint are approximate.</p>
+  </div>
+  <aside>
+    <section>
+      <div class="row"><h2>Steps <span id="count"></span></h2><button id="wait">+ Wait</button></div>
+      <div id="steps"></div>
+    </section>
+    <section>
+      <div class="row"><span class="label" id="title"></span><div class="actions"><button id="up" aria-label="Move earlier">↑</button><button id="down" aria-label="Move later">↓</button><button id="remove">Delete</button></div></div>
+      <div id="editor"></div>
+      <p class="hint" id="help"></p>
+      <p id="swing-warning" role="alert" hidden></p>
+    </section>
+    <section>
+      <div class="row"><h3>LemLib · C++</h3><button id="copy">Copy code</button></div>
+      <textarea id="cpp" readonly spellcheck="false" aria-label="Generated LemLib code"></textarea>
+      <p class="hint">Paste inside an autonomous function. Each motion waits for completion. Check clearances and tune timeouts on the robot.</p>
+    </section>
+    <div id="notice" role="status"></div>
+  </aside>
+</main>
+</body></html>

@@ -29,16 +29,38 @@ constexpr bool tooSmallForWall(int32_t size) {
 static_assert(tooSmallForWall(0) && tooSmallForWall(44) && !tooSmallForWall(45));
 static_assert(!tooSmallForWall(-1) && !tooSmallForWall(PROS_ERR));
 
-// The dominant beam component spans cos(45 degrees) through 1. Increase
-// measurement SD continuously to 2x at the diagonal, after outlier testing.
+// Beyond 45 degrees, taper gain further and reject grazing hits past 60.
+constexpr float minCos = 0.5f;
 constexpr float angleNoiseScale(float cosine) {
     if (cosine >= fullTrustCos) return 1.0f;
-    if (cosine <= diagonalCos) return 2.0f;
+    if (cosine <= diagonalCos) return 2.0f + 2.0f * (diagonalCos - cosine) / (diagonalCos - minCos);
     return 1.0f + (fullTrustCos - cosine) / (fullTrustCos - diagonalCos);
 }
 static_assert(angleNoiseScale(1) == 1 && angleNoiseScale(fullTrustCos) == 1);
 static_assert(angleNoiseScale(0.866f) > 1 && angleNoiseScale(0.866f) < angleNoiseScale(diagonalCos));
 static_assert(angleNoiseScale(diagonalCos) == 2);
+static_assert(angleNoiseScale(minCos) == 4);
+
+// Distances along the ray from the sensor face. Nearly parallel walls
+// cannot be reached within sensor range from a normal on-field pose.
+constexpr float wallDistance(float origin, float direction) {
+    if (direction > 0.001f) return (wall - origin) / direction;
+    if (direction < -0.001f) return (-wall - origin) / direction;
+    return 1e9f;
+}
+struct Hit { int axis; float distance; bool ambiguous; };
+constexpr Hit firstWall(float x, float y, float dx, float dy) {
+    const float tx = wallDistance(x, dx), ty = wallDistance(y, dy);
+    const bool invalid = x <= -wall || x >= wall || y <= -wall || y >= wall;
+    return tx < ty ? Hit{0, tx, invalid || ty - tx < 4}
+                   : Hit{1, ty, invalid || tx - ty < 4};
+}
+static_assert(firstWall(0, 0, 0, -1).distance == wall);
+static_assert(firstWall(0, 50, 0.8f, 0.6f).axis == 1);
+static_assert(firstWall(-50, 0, -0.6f, 0.8f).axis == 0);
+static_assert(firstWall(0, 1, diagonalCos, diagonalCos).ambiguous);
+static_assert(!firstWall(0, 50, 0.8f, 0.6f).ambiguous);
+static_assert(firstWall(72, 0, -1, 0).ambiguous);
 constexpr float maxTurn = 1 * toRad;  // no readings while turning faster than this per step
 constexpr float maxAlong = 0.1;       // or from a beam the robot moves along faster than this, in per step
 constexpr float jump = 4;             // a pose change this big in one step is a setPose
@@ -98,7 +120,7 @@ void ekf::update(bool correct) {
         for (int a = 0; a < 2; a++) est[a] += d[a], var[a] += qPerIn * dist + qPerRad * turn;
     }
 
-    // Correct only the dominant axis when its wall is unambiguous.
+    // Correct the coordinate normal to the first wall hit.
     char used[sensorCount + 1] = {};
     for (int i = 0; i < sensorCount; i++) used[i] = '-';
     bool changed = false;
@@ -109,14 +131,11 @@ void ekf::update(bool correct) {
         float ang = (pose.theta + s.angle) * toRad;
         float beam[2] = {std::sin(ang), std::cos(ang)};  // 0 deg = +y, clockwise
         float right[2] = {beam[1], -beam[0]};
-        int a = std::abs(beam[0]) > std::abs(beam[1]) ? 0 : 1; // axis this beam measures
-        int o = 1 - a;
-        // skip if the beam would reach the side wall first (corners)
-        float expected = (std::copysign(wall, beam[a]) - est[a] - s.side * right[a]) / beam[a];
-        float sideWall = std::abs(beam[o]) > 1e-3f
-            ? (std::copysign(wall, beam[o]) - est[o] - s.side * right[o]) / beam[o] : 1e9f;
-        // Both displayed distances start at the sensor face, even on skipped updates.
-        reading.expected = std::min(expected, sideWall) - s.along;
+        const Hit hit = firstWall(est[0] + s.side * right[0] + s.along * beam[0],
+                                  est[1] + s.side * right[1] + s.along * beam[1],
+                                  beam[0], beam[1]);
+        const int a = hit.axis, o = 1 - a;
+        reading.expected = hit.distance;
         if (!std::isfinite(reading.expected)) reading.expected = -1;
         if (!(turn < maxTurn)) { reading.status = "turn"; continue; }
         if (reading.mm == 9999) { reading.status = "no_return"; continue; }
@@ -126,12 +145,15 @@ void ekf::update(bool correct) {
             reading.status = "motion";
             continue;
         }
-        if (expected <= s.along || sideWall < expected + 4) { reading.status = "corner"; continue; }
+        if (hit.ambiguous || !(hit.distance > 0) || !std::isfinite(hit.distance)) {
+            reading.status = "corner"; continue;
+        }
+        const float cosine = std::abs(beam[a]);
+        if (cosine < minCos) { reading.status = "angle"; continue; }
 
         // sensor noise, more when far or off square
         float sd = 0.5f + 0.04f * range + (2 + 0.02f * range) * std::abs(beam[o]);
-        float innov = (expected - range) * beam[a];
-        const float cosine = std::abs(beam[a]);
+        float innov = (hit.distance - reading.mm / 25.4f) * beam[a];
         // Lower trust must not widen the original three-sigma rejection gate.
         if (innov * innov > gate * gate * (var[a] + sd * sd) ||
             (cosine < fullTrustCos && std::abs(innov) > maxAngledError)) {

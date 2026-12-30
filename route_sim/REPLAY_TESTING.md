@@ -1,3 +1,28 @@
+## Plan an autonomous route
+
+Open [Planner](planner.html) directly in a browser, or select Planner from the replay header.
+The gold S starts at the 3-Pin C pose. Drag it or enter the measured robot center.
+Choose a movement, then click the field to append it. Use the gold handle to adjust
+the starting heading, a pose arrival heading or an in-place turn. A face-point
+step aims at the numbered target while the robot stays at its previous position.
+
+For **Swing to point** or **Swing to heading**, choose **Lock left** or **Lock right**.
+The gold dot marks the stationary side. The preview assumes an 11-inch track width
+and the shortest turn. Swing to point aims at the marker, with Reverse aiming the rear.
+Aim outside the 5.5-inch pivot circle so the robot can face the point.
+
+Select a step to edit coordinates, reverse, speed limits, timeout or pose lead.
+Use **+ Wait** to append a delay. The arrows reorder steps. **Preview** advances at
+a fixed pace per command with interpolated headings and illustrative curves. It
+doesn't predict timing, collisions, wheel slip, controller response or early exits.
+
+**Save plan** downloads editable JSON. The browser also tries to remember the last
+plan locally. **Copy code** uses LemLib's asynchronous default, including for
+older plans. Uncheck **Async** on a movement to wait for it to finish before
+the next statement. A delay after an async movement can overlap that movement.
+Paste it inside a route in src/auton and add any lift and claw commands yourself.
+Check the start pose, clearances and timeouts on the robot before a match.
+
 ## Inspect a filter update
 
 Open a new CSV or click **Try EKF demo** for illustrative data. At 3.5 seconds in the demo

@@ -1,6 +1,9 @@
 // Override field in inches, origin at center. SVG's y axis points down.
 const Field = (() => {
   const svg = document.getElementById('field');
+  // Inches about the turning center, shared by replay and planner.
+  const width = 12.6, length = 17.5;
+  const footprint = `x="${-width / 2}" y="${-length / 2}" width="${width}" height="${length}"`;
   const red = '#fd6867', blue = '#5b9eff', yellow = '#ffd365';
   const mounts = {front: 5.25, right: 5.5, back: 3, left: 5.5};
   const current = {front: [4, 3.8], right: [4.3, -2.25], left: [4.3, 2.25]};
@@ -40,7 +43,7 @@ const Field = (() => {
   }
   const beams = Replay.sensors.map(n => `<g id="beam-${n}" style="color:var(--${n})">
     <line stroke="currentColor" stroke-width=".55" stroke-dasharray="1.2 .7"/><circle r=".95" fill="currentColor"/></g>`).join('');
-  svg.innerHTML = layout + `
+  svg.innerHTML = '<g id="field-layout">' + layout + '</g>' + `
     <g fill="none" stroke-linejoin="round" stroke-linecap="round">
       <path id="route" stroke="#e0f3af" stroke-width=".75" opacity=".68"/>
       <path id="travelled" stroke="var(--accent)" stroke-width="1.15"/>
@@ -48,12 +51,12 @@ const Field = (() => {
     </g>
     <g id="beams">${beams}</g>
     <g id="robot" fill="none" stroke="var(--accent)" stroke-width=".7">
-      <rect x="-6.25" y="-7.25" width="12.5" height="14.5"/>
+      <rect ${footprint}/>
       <path fill="var(--accent)" stroke="none" d="M0 -6L2.5 -1.6L0 -2.6L-2.5 -1.6Z"/>
       <circle cx="0" cy="0" r="1.05" fill="white" stroke="#101315" stroke-width=".55"/>
     </g>
     <g id="ghost" fill="none" stroke="var(--ghost)" stroke-width=".55">
-      <rect x="-6.25" y="-7.25" width="12.5" height="14.5" stroke-dasharray="1.7 1"/>
+      <rect ${footprint} stroke-dasharray="1.7 1"/>
       <path d="M0 -6L2.5 -1.6L0 -2.6L-2.5 -1.6Z" stroke-width=".35"/>
       <circle r="1.25" stroke-width=".4"/>
     </g>`;
@@ -103,5 +106,5 @@ const Field = (() => {
       beam.lastElementChild.setAttribute('cy', -end);
     });
   }
-  return {load, show};
+  return {load, show, footprint};
 })();

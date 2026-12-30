@@ -10,6 +10,8 @@
 * { box-sizing:border-box }
 body { width:min(94%,1060px); margin:0 auto; padding-bottom:20px }
 header, .controls, .row, button, label { display:flex; align-items:center; gap:10px }
+.mode { color:var(--accent); text-decoration:none; border-left:1px solid var(--edge); padding-left:12px; font-weight:600 }
+.mode:hover { text-decoration:underline }
 [hidden] { display:none }
 header { height:76px; border-bottom:1px solid var(--edge) }
 h1,h2,h3,dl,dd,p { margin:0 }
