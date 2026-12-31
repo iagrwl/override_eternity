@@ -64,9 +64,10 @@ void competition_initialize() {
 
 void autonomous() {
     routeLog::startMatch();
+    initLift(); // re-home, motors are enabled here
     //ui::runSelectedAuton();
-    three_pin_C(true);
-    // advancedSkills();
+    //three_pin_C(true);
+    advancedSkills();
     // lateralSweepTest();
     chassis.waitUntilDone();
     routeLog::finish();

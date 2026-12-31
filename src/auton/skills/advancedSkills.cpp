@@ -68,18 +68,18 @@ void advancedSkills() {
     
 
     // ---------------------------------------------------------------- pin 1 drop
-    liftTarget = 0;
-    pros::delay(800);
+    liftTarget = -50;
+    pros::delay(200);
     claw.move(127);
     printf("right dist: %d mm (%.2f in)\n", (int)rightDistance.get(), rightDistance.get() / 25.4);
     pros::delay(500);
 
     // ---------------------------------------------------------------- pin 2 pickup
     chassis.moveToPoint(-46, -10, 750, {.forwards = false, .maxSpeed = 80, .minSpeed = 40}, false);
-    chassis.turnToHeading(120, 600, {.maxSpeed = 80}, false);
     claw.move(-127);
-    chassis.moveToPose(-23,-24,120, 1600, {.maxSpeed = 40}, false);
-    pros::delay(250);
+    chassis.turnToHeading(120, 600, {.maxSpeed = 80}, false);
+    
+    chassis.moveToPose(-23,-24,120, 1200, {.maxSpeed = 40}, false);
     liftTarget = 20;
 
     // ---------------------------------------------------------------- pin 2 drop
@@ -91,22 +91,45 @@ void advancedSkills() {
     claw.move(127);
 
     // ---------------------------------------------------------------- pin 3 pickup
-    chassis.moveToPoint(-24,-24,1000,{.forwards=false}, false);
+    chassis.moveToPoint(-24,-24,700,{.forwards=false}, false);
+    liftTarget=-10;
     claw.move(-127);
-    chassis.turnToHeading(220,800);
-    chassis.moveToPose(-48,-48,225,2200,{.lead = 0.4,.maxSpeed=65,.minSpeed=50},false);
-    liftTarget = 40;
+    chassis.turnToHeading(220,300);
+    chassis.moveToPose(-48,-48,225,2000,{.lead = 0.4,.maxSpeed=65,.minSpeed=50},false);
+    liftTarget = 43;
     pros::delay(500);
 
 
     
     // ---------------------------------------------------------------- pin 3 drop
-    chassis.turnToPoint(-48, -22, 1000, {.maxSpeed = 80}, false);
-    chassis.moveToPoint(-48, -22, 1200, {.maxSpeed = 50}, false);
+    chassis.turnToPoint(-48, -22, 350, {.maxSpeed = 80}, false);
+    chassis.moveToPoint(-48, -22, 1200, {.maxSpeed = 45}, false);
     pros::delay(200);
-    liftTarget = 30;
+    liftTarget = 25;
     pros::delay(500);
     claw.move(127);
+
+    chassis.moveToPoint(-48,-40,1200,{.forwards=false},false);
+    chassis.turnToHeading(315,400);
+    claw.move(-127);
+    liftTarget=0;
+    chassis.moveToPose(-72,-26,-90,1600,{.maxSpeed=70},false);
+    pros::delay(150);
+    chassis.moveToPose(-48,-43,0,1200,{.forwards=false,.lead=0.3});
+    liftTarget=55;
+    chassis.moveToPoint(-48, -22, 1200, {.maxSpeed = 45}, false);
+    liftTarget=44;
+    pros::delay(300);
+    claw.move(127);
+
+    chassis.moveToPoint(-48,-56,1700,{.forwards=false,.maxSpeed=80});
+    pros::delay(300);
+    claw.move(-127);
+    liftTarget=-15;
+    chassis.turnToHeading(-90,600);
+    pros::delay(150);
+    // chassis.moveToPoint(-65,-56,1500,{.maxSpeed=60});
+
 
 //     //LOADER1
 //     chassis.moveToPoint(-46, -48, 1200, {.forwards = false, .minSpeed = 40, .earlyExitRange =2});
